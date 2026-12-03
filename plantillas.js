@@ -21,7 +21,6 @@ const PLANTILLAS = {
       { num: "68", nombre: "Carla Castro" },
       { num: "74", nombre: "Ángela “Angy” Fernández" },
       { num: "78", nombre: "Beatriz Várzeas" },
-      { num: "88", nombre: "Gisela Vicente" },
       { num: "99", nombre: "Joana Xicota" },
     ],
   },

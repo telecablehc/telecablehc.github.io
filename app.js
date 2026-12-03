@@ -715,6 +715,8 @@ function render() {
   if (route === 'directo') renderLive();
   if (route === 'jugadoras') renderPlayersList();
   if (route === 'jugadora') renderPlayerCard();
+  if (route === 'rivales') renderRivalsList();
+  if (route === 'rival') renderRivalCard();
 
   $('btnPlay').textContent = S.running ? '❚❚' : '▶';
   $('btnPlay').classList.toggle('running', S.running);
@@ -912,7 +914,7 @@ function renderTotals() {
     const [us, them] = score(r);
     const res = us > them ? 'G' : us === them ? 'E' : 'P';
     return tr([
-      (r.info.fecha || '').split('-').reverse().join('/'), e(r.info.rival) || '—', e(r.info.competicion) || '—',
+      (r.info.fecha || '').split('-').reverse().join('/'), r.info.rival ? `<a href="#rival/${rivalId(r.info.rival)}">${e(r.info.rival)}</a>` : '—', e(r.info.competicion) || '—',
       `<b>${scoreText(r)}</b> <span class="res res-${res}">${res}</span>`,
       `<button class="ghost small" data-open="${e(r.id)}">Ver</button>`,
     ]);
@@ -988,7 +990,7 @@ function toast(msg) {
 // La pantalla va en la dirección (#partidos, #juego…), así el botón
 // «atrás» del móvil funciona.
 
-const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora'];
+const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival'];
 let route = 'inicio';
 const routeStack = [];
 const sectionOf = (mode) => (mode === 'entreno' ? 'entrenos' : 'partidos');
@@ -996,7 +998,8 @@ const modeOf = (section) => (section === 'entrenos' ? 'entreno' : 'partido');
 
 function parentRoute(r) {
   if (r === 'juego') return sectionOf(S.mode);
-  if (r === 'totales' || r === 'directo' || r === 'jugadoras') return 'partidos';
+  if (r === 'totales' || r === 'directo' || r === 'jugadoras' || r === 'rivales') return 'partidos';
+  if (r === 'rival') return 'rivales';
   if (r === 'jugadora') return 'jugadoras';
   if (r === 'plan' || r === 'biblioteca') return 'entrenos';
   if (r === 'analisis') return 'video';
@@ -1028,11 +1031,15 @@ function applyRoute() {
   if (route === 'plan') currentPlanId = arg || null;
   if (route === 'analisis') currentVideoId = arg || null;
   if (route === 'directo' && !arg) { location.replace('#partidos'); return; }
+  if (route === 'rival') {
+    currentRivalId = arg || '';
+    if (!allRivals().some((x) => x.id === currentRivalId)) { location.replace('#rivales'); return; }
+  }
   if (route === 'jugadora') {
     currentPlayerNum = +arg;
     if (!PLAYERS.some((p) => p.num === currentPlayerNum)) { location.replace('#jugadoras'); return; }
   }
-  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' ? '/' + arg : '');
+  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' ? '/' + arg : '');
   if (routeStack[routeStack.length - 2] === full) routeStack.pop();
   else if (routeStack[routeStack.length - 1] !== full) routeStack.push(full);
 
@@ -1057,6 +1064,8 @@ function renderHeader() {
     video: 'Análisis - Vídeo',
     directo: 'En directo',
     jugadoras: 'Jugadoras',
+    rivales: 'Rivales',
+    rival: (() => { const r = allRivals().find((x) => x.id === currentRivalId); return r ? r.name : 'Rival'; })(),
     jugadora: (() => { const p = PLAYERS.find((x) => x.num === currentPlayerNum); return p ? `${p.num} · ${p.name}` : 'Jugadora'; })(),
     analisis: (curVideo() || {}).titulo || 'Análisis',
     juego: S.mode === 'partido' ? `Partido${S.info.rival ? ' vs ' + S.info.rival : ''}` : `Entreno${S.info.objetivo ? ' · ' + S.info.objetivo : ''}`,
@@ -1138,6 +1147,7 @@ function renderMenu() {
   const isMatch = mode === 'partido';
   $('menuTotals').hidden = !isMatch;
   $('menuPlayers').hidden = !isMatch;
+  $('menuRivals').hidden = !isMatch;
   $('menuCalBox').hidden = !isMatch;
   $('menuOther').hidden = !isMatch;
   $('menuPlanBox').hidden = isMatch;
@@ -2067,6 +2077,7 @@ async function exportBackup() {
     ejercicios: loadExercises(),
     videos: loadVideos(),
     teclados: loadKeyboards(),
+    rivales: load(KEY_RIVALES, []),
   };
   const name = `telecable-copia-${today()}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
@@ -2131,6 +2142,7 @@ async function importBackup(file) {
   const nEx = mergeDocs(KEY_EXERCISES, 'ejercicio', data.ejercicios);
   mergeDocs(KEY_VIDEOS, 'video', data.videos);
   mergeDocs(KEY_KEYBOARDS, 'teclado', data.teclados);
+  mergeDocs(KEY_RIVALES, 'rival', data.rivales);
 
   // Partido en curso: solo si en este dispositivo no hay nada empezado
   let session = false;
@@ -2218,6 +2230,7 @@ $('btnSettings').onclick = openSettings;
 $('btnBack').onclick = goBack;
 $('menuTotals').onclick = () => go('totales');
 $('menuPlayers').onclick = () => go('jugadoras');
+$('menuRivals').onclick = () => go('rivales');
 document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
 window.addEventListener('hashchange', applyRoute);
 $('btnSquad').onclick = openSquad;

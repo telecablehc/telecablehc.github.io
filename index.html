@@ -58,6 +58,10 @@
         <span class="menu-btn-title">Jugadoras</span>
         <span class="menu-btn-sub">La ficha de cada una: minutos, goles, +/−, partido a partido, entrenos y vídeo</span>
       </button>
+      <button id="menuRivals" class="menu-btn">
+        <span class="menu-btn-title">Rivales</span>
+        <span class="menu-btn-sub">La ficha de cada rival: partidos, balance, goles, notas y vídeo</span>
+      </button>
       <button id="menuTotals" class="menu-btn">
         <span class="menu-btn-title">Totales</span>
         <span class="menu-btn-sub">Suma de todos los partidos: equipo y jugadoras</span>
@@ -324,6 +328,15 @@
         <button type="button" id="jugPrint" class="ghost">Imprimir / PDF</button>
       </div>
       <div id="jugBody" class="sum jug-body"></div>
+    </section>
+
+    <!-- ===== Rivales: lista y ficha de cada uno ===== -->
+    <section id="screen-rivales" class="screen" hidden>
+      <div id="rivList" class="jug-list"></div>
+    </section>
+    <section id="screen-rival" class="screen" hidden>
+      <div class="jug-bar"><span class="spacer"></span><button type="button" id="rivPrint" class="ghost">Imprimir / PDF</button></div>
+      <div id="rivBody" class="sum jug-body"></div>
     </section>
 
     <section id="screen-totales" class="screen" hidden>
@@ -627,6 +640,7 @@
   <script src="video.js"></script>
   <script src="directo.js"></script>
   <script src="jugadoras.js"></script>
+  <script src="rivales.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

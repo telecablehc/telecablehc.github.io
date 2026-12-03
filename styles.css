@@ -726,3 +726,12 @@ body.has-fake-fs { overflow: hidden; }
 #totals td a { color: var(--brand); font-weight: 600; }
 /* bola: borde claro para que se vea también sobre fondo oscuro */
 .jc-ball-halo { fill: #c9ced4; }
+
+/* Fichas de los rivales */
+#screen-rivales, #screen-rival { padding: 12px 16px 40px; }
+.jug-body h3 { margin: 4px 0; font-size: 24px; }
+.riv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 14px; }
+.riv-notes { display: grid; gap: 10px; }
+.riv-notes label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.riv-notes textarea { min-height: 70px; }
+#totals td a, .jug-body td a { color: var(--brand); font-weight: 600; }

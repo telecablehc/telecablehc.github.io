@@ -529,12 +529,22 @@ function renderMarks(v) {
   playAll.textContent = `▶ Ver seguidas (${list.length})`;
   playAll.hidden = !playsInApp(v) || !loadedFiles[v.id] || !list.length;
   playAll.onclick = () => playSegments(list.map((m) => [Math.max(0, m.t - PRE_ROLL), m.t + (m.dibujo ? 0.1 : POST_ROLL)]), false, `${list.length} acciones seguidas`);
-  box.replaceChildren(playAll, ...list.map((m) => {
+  // ⬇ las acciones que se ven (todas o las del filtro), cada una como un vídeo corto
+  const canPlay = playsInApp(v) && !!loadedFiles[v.id];
+  const dlAll = document.createElement('button');
+  dlAll.className = 'ghost add-past';
+  dlAll.textContent = `⬇ Descargar ${list.length === v.marcas.length ? 'todas' : 'estas'} (${list.length})`;
+  dlAll.hidden = !playsInApp(v) || !list.length;
+  dlAll.onclick = () => (canPlay ? downloadAllClips(list.map((m) => markAsClip(v, m)), dlAll, 'acciones') : notLoaded(v));
+  const top = document.createElement('div');
+  top.className = 'row-btns va-dl-all';
+  top.append(playAll, dlAll);
+  box.replaceChildren(top, ...list.map((m) => {
     const [, label, color] = markInfo(v, m);
     const row = document.createElement('div');
     row.className = 'va-mark';
     row.style.setProperty('--tc', color);
-    row.innerHTML = '<button class="va-mark-go"><b class="va-t"></b><span class="va-type"></span><span class="va-who"></span><small class="va-note"></small></button><button class="ghost small danger">Borrar</button>';
+    row.innerHTML = '<button class="va-mark-go"><b class="va-t"></b><span class="va-type"></span><span class="va-who"></span><small class="va-note"></small></button><button class="ghost small va-m-dl" title="Descargar esta acción en vídeo">⬇</button><button class="ghost small danger">Borrar</button>';
     row.querySelector('.va-t').textContent = fmtVT(m.t);
     row.querySelector('.va-type').textContent = label;
     row.querySelector('.va-who').textContent = marksPlayers(m).map(playerName).join(', ');
@@ -546,6 +556,9 @@ function renderMarks(v) {
       row.querySelector('.va-mark-go').append(s);
     }
     row.querySelector('.va-mark-go').onclick = () => goToMark(list, list.indexOf(m));
+    const dl = row.querySelector('.va-m-dl');
+    dl.hidden = !playsInApp(v);
+    dl.onclick = () => (canPlay ? downloadClip(markAsClip(v, m), dl) : notLoaded(v));
     row.querySelector('.danger').onclick = () => {
       if (!confirm(m.stat ? '¿Borrar esta marca? También se quita del marcador y la estadística del partido.' : '¿Borrar esta marca?')) return;
       if (m.stat) { const err = removeVideoStat(m.stat); if (err) { alert(err); return; } }
@@ -553,6 +566,14 @@ function renderMarks(v) {
     };
     return row;
   }));
+}
+
+// Una acción como clip para descargarla: desde unos segundos antes hasta unos segundos después
+// (en un dibujo, el vídeo se queda parado en el dibujo y termina ahí)
+function markAsClip(v, m) {
+  const [, label] = markInfo(v, m);
+  const who = marksPlayers(m).map(playerName).join(' ');
+  return { id: m.id, nombre: `${fmtVT(m.t)} ${label}${who ? ' ' + who : ''}`, inicio: Math.max(0, m.t - PRE_ROLL), fin: m.t + (m.dibujo ? 0.1 : POST_ROLL), archivo: 'accion' };
 }
 
 function jumpTo(t, mark = null) {
@@ -1127,7 +1148,7 @@ async function recordClip(clip, onProgress = () => {}, isCancelled = () => false
   stream.getVideoTracks().forEach((tr) => tr.stop());
   if (cancelled) return null;
   const safe = (clip.nombre || 'clip').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-  return new File(chunks, `clip-${safe || 'telecable'}.${fmt.ext}`, { type: mime.split(';')[0] });
+  return new File(chunks, `${clip.archivo || "clip"}-${safe || 'telecable'}.${fmt.ext}`, { type: mime.split(';')[0] });
 }
 
 // Prepara el vídeo para grabar y lo deja como estaba al terminar
@@ -1161,12 +1182,13 @@ async function downloadClip(clip, button) {
 
 // Descarga varios clips de una vez: en móvil/tablet se comparten juntos; en ordenador, un .zip
 let vaCancelAll = false;
-async function downloadAllClips(clips, button) {
+async function downloadAllClips(clips, button, kind = 'clips') {
+  const acc = kind === 'acciones';
   if (!clips.length) return;
   const v = curVideo();
   const holds = v.marcas.filter((m) => m.dibujo && clips.some((c) => m.t >= c.inicio && m.t <= c.fin)).length;
   const secs = Math.round(clips.reduce((a, c) => a + (c.fin - c.inicio), 0) + holds * DRAW_HOLD);
-  if (!confirm(`Se van a grabar ${clips.length} clips (unos ${fmtVT(secs)}). El vídeo se reproduce mientras se graba. ¿Empezar?`)) return;
+  if (!confirm(`Se van a grabar ${clips.length} ${acc ? 'acciones' : 'clips'} (unos ${fmtVT(secs)}). El vídeo se reproduce mientras se graba. ¿Empezar?`)) return;
   const label = button.textContent;
   button.disabled = true;
   vaCancelAll = false;
@@ -1178,7 +1200,7 @@ async function downloadAllClips(clips, button) {
   await withRecording(async () => {
     const files = [];
     for (let i = 0; i < clips.length; i++) {
-      const prefix = `Clip ${i + 1}/${clips.length}`;
+      const prefix = `${acc ? 'Acción' : 'Clip'} ${i + 1}/${clips.length}`;
       $('vaRec').textContent = `● ${prefix}: ${clips[i].nombre}`;
       const file = await recordClip(clips[i],
         (k, hold) => (button.textContent = `${prefix} · ${hold ? 'dibujo' : Math.round(k * 100) + '%'}`),
@@ -1188,8 +1210,8 @@ async function downloadAllClips(clips, button) {
       files.push(new File([file], `${String(i + 1).padStart(2, '0')}-${file.name}`, { type: file.type }));
     }
     if (vaCancelAll) { toast('Descarga cancelada'); return; }
-    await shareAllOrZip(files, `clips-${(v.titulo || 'analisis').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}`);
-    toast(`${files.length} clips listos`);
+    await shareAllOrZip(files, `${acc ? 'acciones' : 'clips'}-${(v.titulo || 'analisis').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}`);
+    toast(`${files.length} ${acc ? 'acciones' : 'clips'} listas`.replace('clips listas', 'clips listos'));
   });
   cancelBtn.remove();
   button.disabled = false;

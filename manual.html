@@ -47,6 +47,7 @@
   ul, ol { padding-left: 22px; }
   li { margin: 4px 0; }
   .ui { display: inline-block; padding: 0 7px; border-radius: 7px; background: var(--bg); border: 1px solid var(--line); font-weight: 600; font-size: .92em; white-space: nowrap; }
+  .ball-icon { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: #111; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #888; vertical-align: middle; }
   .tip, .note, .warn { border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
   .tip { background: var(--tip); border-left: 4px solid var(--brand-2); }
   .note { background: var(--note); border-left: 4px solid var(--accent); }
@@ -343,7 +344,7 @@
   <p>En <span class="ui">Partidos</span> → <span class="ui">Jugadoras</span> está la plantilla con lo esencial de cada una (partidos, minutos, goles y +/−). Toca una para ver su <b>ficha</b>:</p>
   <ul>
     <li><b>Partidos</b>: convocada, jugados, titular, minutos (total y media), % del tiempo jugado, goles, <b>+/− en pista</b> (goles a favor y en contra mientras ella estaba en pista), faltas, tarjetas y faltas directas + penaltis.</li>
-    <li><b>Minutos por partido</b>: un gráfico con una barra por partido (⚽ marca los partidos en que marcó). Al pasar el dedo o el ratón por una barra se ve el partido.</li>
+    <li><b>Minutos por partido</b>: un gráfico con una barra por partido (una <span class="ball-icon"></span> bola encima de la barra marca los partidos en que marcó, con el número de goles si fue más de uno). Al pasar el dedo o el ratón por una barra se ve el partido.</li>
     <li><b>Partido a partido</b>: fecha, partido, resultado, titular, minutos, goles, +/−, faltas y tarjetas; <span class="ui">Ver</span> abre el resumen de ese partido.</li>
     <li><b>Entrenos</b>: a cuántos ha venido, minutos y el último.</li>
     <li><b>Análisis de vídeo</b>: sus acciones marcadas en cada análisis, por tipo; <span class="ui">▶ Ver sus acciones</span> abre el análisis con la lista ya filtrada por ella.</li>

@@ -113,7 +113,12 @@ function minutesChart(T) {
     const d = h > 0 ? `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${base} Z` : '';
     const tip = `${fmtDate(g.rec.info.fecha)} · ${matchTitle(g.rec)} ${scoreText(g.rec)}\n${fmt(g.ms)} min${g.goals ? ` · ${g.goals} gol${g.goals > 1 ? 'es' : ''}` : ''}${g.starter ? ' · titular' : ''}`;
     svg += `<g class="jc-bar"><title>${escapeHtml(tip)}</title><rect x="${padL + i * step}" y="${padT}" width="${step}" height="${H - padT - padB}" fill="transparent"/>${d ? `<path d="${d}"/>` : ''}`;
-    if (g.goals) svg += `<text x="${x + bw / 2}" y="${top - 4}" class="jc-label" text-anchor="middle">⚽${g.goals > 1 ? g.goals : ''}</text>`;
+    // bola de hockey (negra, como en los dibujos) encima de la barra; con el número si marcó más de uno
+    if (g.goals) {
+      const cx = x + bw / 2 - (g.goals > 1 ? 5 : 0), cy = top - 9;
+      svg += `<circle cx="${cx}" cy="${cy}" r="4.5" class="jc-ball"/>`;
+      if (g.goals > 1) svg += `<text x="${cx + 7}" y="${cy + 4}" class="jc-label">${g.goals}</text>`;
+    }
     svg += '</g>';
     if (games.length <= 12 || i % Math.ceil(games.length / 12) === 0) {
       const j = g.rec.info.jornada ? 'J' + g.rec.info.jornada : fmtDate(g.rec.info.fecha).slice(0, 5);

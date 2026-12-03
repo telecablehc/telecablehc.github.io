@@ -272,12 +272,13 @@
   <div class="tbl"><table>
     <tr><th>Botón</th><th>Qué pregunta</th></tr>
     <tr><td><span class="ui">Gol a favor</span></td><td>Quién marca. Se guarda también el cinco que estaba en pista.</td></tr>
-    <tr><td><span class="ui">Gol en contra</span></td><td>Número de la rival (opcional).</td></tr>
+    <tr><td><span class="ui">Gol en contra</span></td><td>Quién de la rival marca (opcional): se toca en la lista de su plantilla, o se escribe el número en <i>Otro número</i>.</td></tr>
     <tr><td><span class="ui">Falta nuestra</span></td><td>Quién comete la falta.</td></tr>
     <tr><td><span class="ui">Falta rival</span></td><td>Nada: se suma a sus faltas de equipo.</td></tr>
     <tr><td><span class="ui">Falta directa / Penalti</span></td><td>Tipo, a favor o en contra, gol o fallado y la lanzadora. Si es gol, se suma también al marcador.</td></tr>
     <tr><td><span class="ui">Tarjeta</span></td><td>Equipo, azul (2 min) o roja (4 min) y la jugadora sancionada.</td></tr>
   </table></div>
+  <p>Cuando hay que señalar a una jugadora rival (gol en contra, falta directa o penalti en contra, tarjeta a la rival), la app enseña <b>su plantilla</b> con número y nombre (porteras al final, con «GR»). Es opcional. Después, en los eventos y en el resumen sale el nombre: <i>Rival #7 Carla …</i>.</p>
   <ul>
     <li>Las <b>sanciones activas</b> aparecen bajo el reloj con su tiempo. Terminan solas al cumplirse; se pueden terminar antes tocándolas. Si el equipo con una tarjeta azul encaja un gol, la app pregunta si la sanción termina con ese gol.</li>
     <li>La app calcula la <b>superioridad</b> (power play) y la <b>inferioridad</b> (under play) con el resultado al empezar y al terminar.</li>
@@ -354,13 +355,15 @@
   <p>En <span class="ui">Partidos</span> → <span class="ui">Rivales</span> están todos los equipos del calendario (y los de amistosos o copa que se hayan guardado), ordenados por el próximo partido, con el balance contra cada uno. En los Totales, el nombre del rival también abre su ficha. En la ficha:</p>
   <ul>
     <li><b>Esta temporada</b>: las jornadas contra ellos (🏠 / ✈️), con el resultado en el orden de la RFEP o «Pendiente»; <span class="ui">Ver</span> abre el resumen del partido. Arriba sale su pabellón.</li>
+    <li><b>Plantilla</b>: número, nombre y puesto (portera / pista) de sus jugadoras y, si ya hemos jugado contra ellas, los goles que nos han marcado, sus faltas y tarjetas. Debajo sale <b>de dónde salen los datos</b>: <i>hoqueipatins.pt</i>, temporada 2026/2027, copiados el 03/12/2026 (enlace a la página del equipo). Si un número está repetido en esa web sale con ⚠.</li>
+    <li><span class="ui">✎ Corregir la plantilla</span>: una jugadora por línea, número y nombre, con «(GR)» en las porteras (p. ej. <i>7 Carla Claramunt</i>, <i>25 Ariana García (GR)</i>). <span class="ui">Guardar plantilla</span> la cambia para todo el cuerpo técnico (se sincroniza como las notas). <span class="ui">Volver a la de hoqueipatins.pt</span> borra vuestra corrección. En los rivales que no tenemos (amistosos, copa) sale <span class="ui">Añadir la plantilla</span>.</li>
     <li><b>Balance contra ellos</b>: partidos ganados, empatados y perdidos, goles a favor y en contra, posesión, y una tabla nosotras / ellas con faltas de equipo, tarjetas, faltas directas + penaltis y superioridades.</li>
     <li><b>Cuándo llegan los goles</b>: a favor y en contra por parte y tramo (0–10, 10–20 y 20+ minutos).</li>
-    <li><b>Quién les marca</b> (nuestras goleadoras) y <b>quién nos marca</b> (por el número de la rival que se apuntó en el gol), y las faltas y tarjetas de sus jugadoras por número.</li>
+    <li><b>Quién les marca</b> (nuestras goleadoras) y <b>quién nos marca</b> (por el número de la rival que se apuntó en el gol, con su nombre si está en la plantilla), y las faltas y tarjetas de sus jugadoras.</li>
     <li><b>Análisis de vídeo</b> de los partidos contra ellos.</li>
     <li><b>Notas del cuerpo técnico</b>: cómo juegan, jugadoras a vigilar, balón parado y otras notas. Se guardan solas mientras escribes y las ve todo el cuerpo técnico; también van en la copia de seguridad.</li>
   </ul>
-  <p>Con <span class="ui">Imprimir / PDF</span> se saca la ficha (con las notas) para el previo del partido. Las cuentas «solo Partidos» ven los partidos y el balance, sin notas ni vídeo.</p>
+  <p>Con <span class="ui">Imprimir / PDF</span> se saca la ficha (con las notas) para el previo del partido. Las cuentas «solo Partidos» ven los partidos, la plantilla y el balance, sin notas ni vídeo, y no pueden corregir la plantilla.</p>
   <a class="top-link" href="#indice">↑ Índice</a>
 </section>
 
@@ -553,7 +556,7 @@
   <!-- Añadir aquí cada cambio nuevo (arriba del todo) y actualizar la fecha de la portada -->
   <dl class="log">
     <dt>03/12/2026</dt>
-    <dd><ul><li>Partidos: <b>ficha de cada rival</b> (jornadas, balance, cuándo llegan los goles, quién marca, vídeo y notas del cuerpo técnico).</li><li>Partidos: <b>ficha de cada jugadora</b> (minutos, goles, +/−, gráfico y partido a partido, entrenos y vídeo).</li><li>Análisis de vídeo: <b>▶ Ver todos</b> los clips seguidos (o los de un tema).</li><li>Análisis de vídeo: botones <b>‹ Anterior / Siguiente ›</b> para pasar de un clip a otro y de una acción a otra.</li><li>Análisis de vídeo: botón <b>⛶ Pantalla completa</b> en el partido y en los clips (con dibujos, leyendas y controles).</li></ul></dd>
+    <dd><ul><li>Partidos: <b>plantillas de los 13 rivales</b> de la OK Liga (fuente: hoqueipatins.pt): salen en la ficha del rival, se eligen al apuntar un gol, penalti o tarjeta de la rival y su nombre aparece en los eventos y en el resumen. El cuerpo técnico puede corregirlas.</li><li>Partidos: <b>ficha de cada rival</b> (jornadas, balance, cuándo llegan los goles, quién marca, vídeo y notas del cuerpo técnico).</li><li>Partidos: <b>ficha de cada jugadora</b> (minutos, goles, +/−, gráfico y partido a partido, entrenos y vídeo).</li><li>Análisis de vídeo: <b>▶ Ver todos</b> los clips seguidos (o los de un tema).</li><li>Análisis de vídeo: botones <b>‹ Anterior / Siguiente ›</b> para pasar de un clip a otro y de una acción a otra.</li><li>Análisis de vídeo: botón <b>⛶ Pantalla completa</b> en el partido y en los clips (con dibujos, leyendas y controles).</li></ul></dd>
     <dt>27/11/2026</dt>
     <dd><ul><li>Partidos: nombres y resultados <b>en el orden de la RFEP</b> (primero el equipo local). Nuevo campo <i>Jugamos: En casa / Fuera</i> en Datos.</li></ul></dd>
     <dt>24/11/2026</dt>

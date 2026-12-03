@@ -79,6 +79,52 @@ function saveRivalNotes(id, name, field, value) {
   upsert(KEY_RIVALES, 'rival', n);
 }
 
+// ---------- Plantillas (plantillas.js + correcciones del cuerpo técnico) ----------
+
+let plantillasById = null;
+// Plantilla de un rival: la corregida por el cuerpo técnico (documento «rival») o la de plantillas.js
+function rivalRoster(name) {
+  if (!name) return null;
+  const own = rivalNotes(rivalId(name)).plantilla;
+  if (Array.isArray(own)) return { jugadoras: own, propia: true };
+  return rivalRosterWeb(name);
+}
+function rivalRosterWeb(name) {
+  if (typeof PLANTILLAS === 'undefined') return null;
+  if (!plantillasById) {
+    plantillasById = {};
+    Object.entries(PLANTILLAS).forEach(([k, v]) => (plantillasById[rivalId(k)] = v));
+  }
+  const P = plantillasById[rivalId(name)];
+  return P ? { jugadoras: P.jugadoras, url: P.url, propia: false } : null;
+}
+
+// Nombre de la jugadora rival con ese número ("" si no se conoce; si el número está repetido, los dos)
+function rivalPlayerName(team, num) {
+  const R = num ? rivalRoster(team) : null;
+  if (!R) return '';
+  return R.jugadoras.filter((j) => String(j.num) === String(num).trim()).map((j) => j.nombre).join(' / ');
+}
+
+const rosterToText = (list) => list.map((j) => `${j.num} ${j.nombre}${j.gr ? ' (GR)' : ''}`).join('\n');
+function rosterFromText(text) {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^#?(\d+)\s*[-–.:]?\s*(.*)$/);
+    const num = m ? m[1] : '';
+    let nombre = (m ? m[2] : l).trim();
+    const gr = /\((gr|portera|porteira)\)\s*$/i.test(nombre);
+    nombre = nombre.replace(/\s*\((gr|portera|porteira)\)\s*$/i, '').trim();
+    return { num, nombre, ...(gr ? { gr: true } : {}) };
+  }).filter((j) => j.num || j.nombre);
+}
+
+function saveRivalRoster(id, name, list) {
+  const n = rivalNotes(id);
+  n.nombre = name;
+  if (list) { n.plantilla = list; n.plantillaFecha = today(); } else { delete n.plantilla; delete n.plantillaFecha; }
+  upsert(KEY_RIVALES, 'rival', n);
+}
+
 // ---------- Lista ----------
 
 function renderRivalsList() {
@@ -147,6 +193,36 @@ function rivalCardHtml(id, forPrint = false) {
     }));
   }
 
+  // Plantilla (con lo que ha hecho cada una contra nosotras)
+  const RR = rivalRoster(R.name);
+  const editable = !forPrint && !(typeof onlyMatches === 'function' && onlyMatches());
+  const label = (k) => { const nm = rivalPlayerName(R.name, k.slice(1)); return e(k) + (nm ? ' ' + e(nm) : ''); };
+  h += '<h4>Plantilla</h4>';
+  if (RR && RR.jugadoras.length) {
+    const count = {};
+    RR.jugadoras.forEach((j) => (count[j.num] = (count[j.num] || 0) + 1));
+    const ordered = [...RR.jugadoras].sort((a, b) => (b.gr ? 1 : 0) - (a.gr ? 1 : 0) || (+a.num || 999) - (+b.num || 999));
+    h += table(['Nº', 'Jugadora', 'Puesto', ...(n ? ['Goles', 'Faltas', 'Tarjetas'] : [])], ordered.map((j) => {
+      const k = '#' + j.num;
+      return tr([`<b>${e(j.num)}</b>${count[j.num] > 1 ? ' <span title="Número repetido en la plantilla">⚠</span>' : ''}`, e(j.nombre), j.gr ? 'Portera' : 'Pista',
+        ...(n ? [D.theirScorers.get(k) || '', D.theirFouls.get(k) || '', D.theirCards.get(k) || ''] : [])]);
+    }));
+    const n2 = rivalNotes(id);
+    h += RR.propia
+      ? `<p class="meta riv-src">Plantilla corregida por el cuerpo técnico${n2.plantillaFecha ? ' el ' + fmtDate(n2.plantillaFecha) : ''}.</p>`
+      : `<p class="meta riv-src">Fuente: <a href="${e(RR.url)}" target="_blank" rel="noopener">${e(PLANTILLAS_FUENTE.web)}</a> · temporada ${e(PLANTILLAS_FUENTE.temporada)} · copiada el ${fmtDate(PLANTILLAS_FUENTE.fecha)}. Puede no estar al día: corregidla si hay altas o bajas.</p>`;
+  } else {
+    h += '<p class="hint">No tenemos la plantilla de este equipo.</p>';
+  }
+  if (editable) {
+    h += `<div class="riv-roster-edit" hidden><p class="hint">Una jugadora por línea: número y nombre. Añadid «(GR)» a las porteras.</p>
+      <textarea id="rivRosterText" rows="10" placeholder="7 Nombre Apellido&#10;1 Portera (GR)">${e(RR ? rosterToText(RR.jugadoras) : '')}</textarea>
+      <div class="row-btns"><button class="primary small" id="rivRosterSave">Guardar plantilla</button>
+      <button class="ghost small" id="rivRosterCancel">Cancelar</button></div></div>
+      <div class="row-btns riv-roster-btns"><button class="ghost small" id="rivRosterEdit">✎ ${RR ? 'Corregir la plantilla' : 'Añadir la plantilla'}</button>
+      ${RR && RR.propia && rivalRosterWeb(R.name) ? '<button class="ghost small" id="rivRosterReset">Volver a la de hoqueipatins.pt</button>' : ''}</div>`;
+  }
+
   if (n) {
     h += `<h4>Balance contra ellos</h4>
       <div class="tiles">
@@ -172,12 +248,12 @@ function rivalCardHtml(id, forPrint = false) {
     const name = (num) => (PLAYERS.find((p) => p.num === num) || {}).name || '';
     h += '<div class="riv-two">';
     h += `<div><h4>Quién les marca</h4>${table(['Jugadora', 'Goles'], sorted(D.ourScorers).map(([num, g]) => tr([`${num} ${e(name(num))}`, g])), 'Sin goles')}</div>`;
-    h += `<div><h4>Quién nos marca</h4>${table(['Rival', 'Goles'], sorted(D.theirScorers).map(([k, g]) => tr([e(k), g])), 'Sin goles')}</div>`;
+    h += `<div><h4>Quién nos marca</h4>${table(['Rival', 'Goles'], sorted(D.theirScorers).map(([k, g]) => tr([label(k), g])), 'Sin goles')}</div>`;
     h += '</div>';
     if (D.theirFouls.size || D.theirCards.size) {
       const nums = [...new Set([...D.theirFouls.keys(), ...D.theirCards.keys()])].sort((a, b) => ((D.theirFouls.get(b) || 0) + (D.theirCards.get(b) || 0)) - ((D.theirFouls.get(a) || 0) + (D.theirCards.get(a) || 0)));
       h += '<h4>Sus jugadoras: faltas y tarjetas</h4>';
-      h += table(['Rival', 'Faltas', 'Tarjetas'], nums.map((k) => tr([e(k), D.theirFouls.get(k) || '', D.theirCards.get(k) || ''])));
+      h += table(['Rival', 'Faltas', 'Tarjetas'], nums.map((k) => tr([label(k), D.theirFouls.get(k) || '', D.theirCards.get(k) || ''])));
     }
   } else {
     h += '<p class="hint">Todavía no hay partidos contra este rival guardados en la app.</p>';
@@ -206,11 +282,13 @@ function rivalCardHtml(id, forPrint = false) {
   return h;
 }
 
-function renderRivalCard() {
+function renderRivalCard(force = false) {
   const id = currentRivalId;
   const box = $('rivBody');
   // no repintar mientras se escribe una nota
-  if (box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+  if (!force && box.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+  // ni mientras se corrige la plantilla
+  if (!force && box.querySelector('.riv-roster-edit:not([hidden])')) return;
   const D = rivalData(id);
   box.innerHTML = rivalCardHtml(id);
   box.querySelectorAll('[data-open]').forEach((b) => {
@@ -223,5 +301,21 @@ function renderRivalCard() {
     ta.oninput = () => { clearTimeout(timer); timer = setTimeout(saveNow, 800); };
     ta.onblur = () => { if (timer) saveNow(); };
   });
+  const ed = box.querySelector('.riv-roster-edit');
+  if (ed && D) {
+    $('rivRosterEdit').onclick = () => { ed.hidden = false; $('rivRosterEdit').parentElement.hidden = true; $('rivRosterText').focus(); };
+    $('rivRosterCancel').onclick = () => { renderRivalCard(true); };
+    $('rivRosterSave').onclick = () => {
+      const list = rosterFromText($('rivRosterText').value);
+      saveRivalRoster(id, D.R.name, list.length ? list : null);
+      renderRivalCard(true);
+      toast('Plantilla guardada');
+    };
+    if ($('rivRosterReset')) $('rivRosterReset').onclick = () => {
+      if (!confirm('¿Borrar vuestra corrección y volver a la plantilla de hoqueipatins.pt?')) return;
+      saveRivalRoster(id, D.R.name, null);
+      renderRivalCard(true);
+    };
+  }
   $('rivPrint').onclick = () => printHtml(`<div class="sum jug-print">${rivalCardHtml(id, true)}</div>`);
 }

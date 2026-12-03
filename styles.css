@@ -734,4 +734,9 @@ body.has-fake-fs { overflow: hidden; }
 .riv-notes { display: grid; gap: 10px; }
 .riv-notes label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
 .riv-notes textarea { min-height: 70px; }
+.riv-src { font-size: 12px; }
+.riv-src a { color: var(--brand); }
+.riv-roster-edit { display: grid; gap: 8px; margin: 8px 0; }
+.riv-roster-edit textarea { width: 100%; min-height: 200px; font-family: inherit; }
+.riv-roster-btns { margin: 6px 0 4px; }
 #totals td a, .jug-body td a { color: var(--brand); font-weight: 600; }

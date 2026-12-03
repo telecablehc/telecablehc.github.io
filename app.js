@@ -439,7 +439,7 @@ const ACTIONS = {
 
   async golContra() {
     const st = stamp(), five = onCourt().map((p) => p.num);
-    const v = await ask('Gol en contra', [{ key: 'rival', type: 'num', label: 'Nº de la rival (opcional)' }]);
+    const v = await ask('Gol en contra', [{ key: 'rival', type: 'rival', team: S.info.rival, label: '¿Quién marca? (opcional)' }]);
     if (!v) return;
     action(() => S.events.push({ id: uid(), type: 'gol', side: 'contra', via: 'juego', ...st, rival: v.rival || '', five }));
     toast('Gol en contra registrado');
@@ -467,7 +467,7 @@ const ACTIONS = {
       { key: 'side', type: 'seg', label: 'Para', options: [['favor', 'A favor'], ['contra', 'En contra']] },
       { key: 'res', type: 'seg', label: 'Resultado', options: [['gol', 'Gol'], ['fallo', 'Fallado / parado']] },
       { key: 'num', type: 'player', label: 'Lanzadora', show: (x) => x.side === 'favor' },
-      { key: 'rival', type: 'num', label: 'Nº de la rival (opcional)', show: (x) => x.side === 'contra' },
+      { key: 'rival', type: 'rival', team: S.info.rival, label: 'Lanzadora rival (opcional)', show: (x) => x.side === 'contra' },
     ], { kind: 'fd', side: 'favor' });
     if (!v) return;
     const favor = v.side === 'favor';
@@ -492,7 +492,7 @@ const ACTIONS = {
       { key: 'side', type: 'seg', label: 'Equipo', options: [['nuestra', 'Nuestra'], ['rival', 'Rival']] },
       { key: 'card', type: 'seg', label: 'Tarjeta', options: [['azul', `Azul (${CARDS.azul.min}')`], ['roja', `Roja (${CARDS.roja.min}')`]] },
       { key: 'num', type: 'player', label: 'Jugadora sancionada', show: (x) => x.side === 'nuestra' },
-      { key: 'rival', type: 'num', label: 'Nº de la rival (opcional)', show: (x) => x.side === 'rival' },
+      { key: 'rival', type: 'rival', team: S.info.rival, label: 'Jugadora rival sancionada (opcional)', show: (x) => x.side === 'rival' },
     ], { side: 'nuestra', card: 'azul' });
     if (!v) return;
     action(() => {
@@ -538,7 +538,7 @@ function ask(title, fields, initial = {}) {
     const visible = () => fields.filter((f) => !f.show || f.show(vals));
     // los campos de texto ('num') son opcionales salvo que lleven required: true
     const complete = () => visible().every((f) =>
-      f.type === 'num' || f.type === 'text' ? !f.required || !!vals[f.key]
+      f.type === 'num' || f.type === 'text' || f.type === 'rival' ? !f.required || !!vals[f.key]
         : f.type === 'players' ? true : vals[f.key] != null);
     const close = (result) => {
       if (done) return;
@@ -620,6 +620,23 @@ function ask(title, fields, initial = {}) {
           }
           wrap.append(grid);
         } else {
+          // rival: botones con su plantilla (si la tenemos) y, debajo, el número a mano
+          const roster = f.type === 'rival' && typeof rivalRoster === 'function' ? rivalRoster(f.team) : null;
+          if (roster && roster.jugadoras.length) {
+            const grid = document.createElement('div');
+            grid.className = 'pick';
+            [...roster.jugadoras].sort((a, b) => (a.gr ? 1 : 0) - (b.gr ? 1 : 0) || (+a.num || 999) - (+b.num || 999)).forEach((j) => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'pick-btn' + (String(vals[f.key] || '') === String(j.num) ? ' active' : '');
+              b.innerHTML = '<b></b><span></span>';
+              b.querySelector('b').textContent = j.num;
+              b.querySelector('span').textContent = j.nombre + (j.gr ? ' (GR)' : '');
+              b.onclick = () => { vals[f.key] = String(j.num); if (complete()) close(vals); else draw(); };
+              grid.append(b);
+            });
+            wrap.append(grid);
+          }
           const input = document.createElement('input');
           input.type = 'text';
           input.inputMode = f.type === 'text' ? 'text' : 'numeric';
@@ -630,6 +647,7 @@ function ask(title, fields, initial = {}) {
             $('askOk').disabled = !complete();
           };
           if (f.placeholder) input.placeholder = f.placeholder;
+          if (f.type === 'rival') input.placeholder = roster && roster.jugadoras.length ? 'Otro número' : 'Número';
           wrap.append(input);
         }
         body.append(wrap);
@@ -666,7 +684,9 @@ function escapeHtml(s) {
 
 function whoText(X, e) {
   if (e.num != null) return `#${e.num} ${findPlayer(X, e.num)?.name || ''}`;
-  return e.rival ? `Rival #${e.rival}` : 'Rival';
+  if (!e.rival) return 'Rival';
+  const nm = typeof rivalPlayerName === 'function' ? rivalPlayerName(X.info && X.info.rival, e.rival) : '';
+  return `Rival #${e.rival}${nm ? ' ' + nm : ''}`;
 }
 
 function describe(X, e) {
@@ -1294,6 +1314,7 @@ function renderDatos() {
 function summaryHtml(X) {
   const e = escapeHtml;
   const name = (num) => findPlayer(X, num)?.name || '';
+  const rivalName = (num) => (typeof rivalPlayerName === 'function' && rivalPlayerName(X.info.rival, num)) || 'Rival';
   const nParts = X.partMs.length;
   const parts = [...Array(nParts).keys()];
   const total = sum(X.partMs);
@@ -1348,7 +1369,7 @@ function summaryHtml(X) {
   const goals = ev('gol');
   const goalRow = (g) => tr([
     g.side === 'favor' ? g.num : e(g.rival) || '—',
-    g.side === 'favor' ? e(name(g.num)) : 'Rival',
+    g.side === 'favor' ? e(name(g.num)) : e(rivalName(g.rival)),
     when(g.part, g.t), sc(X.events.indexOf(g)), VIA[g.via], nums(g.five),
   ]);
   h += '<h4>Marcador — goles a favor</h4>';
@@ -1363,7 +1384,7 @@ function summaryHtml(X) {
     ['Nº', 'Nombre', 'Tiempo', 'Tipo', 'Para', 'Eficacia', 'Resultado'],
     bps.map((b) => tr([
       b.side === 'favor' ? b.num : e(b.rival) || '—',
-      b.side === 'favor' ? e(name(b.num)) : 'Rival',
+      b.side === 'favor' ? e(name(b.num)) : e(rivalName(b.rival)),
       when(b.part, b.t), VIA[b.kind], b.side === 'favor' ? 'A favor' : 'En contra',
       b.scored ? 'Gol' : 'Fallado',
       sc(b.scored ? X.events.findIndex((g) => g.bpId === b.id) : X.events.indexOf(b)),
@@ -1898,7 +1919,7 @@ function pastEventFields(X, players) {
     { key: 'res', type: 'seg', label: 'Resultado', options: [['gol', 'Gol'], ['fallo', 'Fallado / parado']], show: (x) => x.type === 'bp' },
     { key: 'team', type: 'seg', label: 'Equipo', options: [['nuestra', 'Nuestra'], ['rival', 'Rival']], show: (x) => x.type === 'tarjeta' },
     { key: 'card', type: 'seg', label: 'Tarjeta', options: [['azul', `Azul (${CARDS.azul.min}')`], ['roja', `Roja (${CARDS.roja.min}')`]], show: (x) => x.type === 'tarjeta' },
-    { key: 'rival', type: 'num', label: 'Nº de la rival (opcional)',
+    { key: 'rival', type: 'rival', team: X.info.rival, label: 'Jugadora rival (opcional)',
       show: (x) => x.type === 'golContra' || (x.type === 'bp' && x.side === 'contra') || (x.type === 'tarjeta' && x.team === 'rival') },
     { key: 'num', type: 'player', label: 'Jugadora', players,
       show: (x) => ['golFavor', 'faltaNuestra'].includes(x.type) || (x.type === 'bp' && x.side === 'favor') || (x.type === 'tarjeta' && x.team === 'nuestra') },

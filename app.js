@@ -713,6 +713,8 @@ function render() {
   if (route === 'video') renderVideoList();
   if (route === 'analisis') renderAnalysis();
   if (route === 'directo') renderLive();
+  if (route === 'jugadoras') renderPlayersList();
+  if (route === 'jugadora') renderPlayerCard();
 
   $('btnPlay').textContent = S.running ? '❚❚' : '▶';
   $('btnPlay').classList.toggle('running', S.running);
@@ -895,7 +897,7 @@ function renderTotals() {
       });
     });
     return tr([
-      pl.num, e(pl.name), P.conv, `<b>${P.played}</b>`, P.starter,
+      pl.num, `<a href="#jugadora/${pl.num}">${e(pl.name)}</a>`, P.conv, `<b>${P.played}</b>`, P.starter,
       fmtLong(P.ms), P.played ? fmt(P.ms / P.played) : '—', pct(P.ms, T.playMs),
       `<b>${P.goals}</b>`, P.fouls, P.azul, P.roja, P.bpShots ? `${P.bpGoals}/${P.bpShots}` : '—',
     ]);
@@ -986,7 +988,7 @@ function toast(msg) {
 // La pantalla va en la dirección (#partidos, #juego…), así el botón
 // «atrás» del móvil funciona.
 
-const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo'];
+const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora'];
 let route = 'inicio';
 const routeStack = [];
 const sectionOf = (mode) => (mode === 'entreno' ? 'entrenos' : 'partidos');
@@ -994,7 +996,8 @@ const modeOf = (section) => (section === 'entrenos' ? 'entreno' : 'partido');
 
 function parentRoute(r) {
   if (r === 'juego') return sectionOf(S.mode);
-  if (r === 'totales' || r === 'directo') return 'partidos';
+  if (r === 'totales' || r === 'directo' || r === 'jugadoras') return 'partidos';
+  if (r === 'jugadora') return 'jugadoras';
   if (r === 'plan' || r === 'biblioteca') return 'entrenos';
   if (r === 'analisis') return 'video';
   return 'inicio';
@@ -1025,7 +1028,11 @@ function applyRoute() {
   if (route === 'plan') currentPlanId = arg || null;
   if (route === 'analisis') currentVideoId = arg || null;
   if (route === 'directo' && !arg) { location.replace('#partidos'); return; }
-  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' ? '/' + arg : '');
+  if (route === 'jugadora') {
+    currentPlayerNum = +arg;
+    if (!PLAYERS.some((p) => p.num === currentPlayerNum)) { location.replace('#jugadoras'); return; }
+  }
+  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' ? '/' + arg : '');
   if (routeStack[routeStack.length - 2] === full) routeStack.pop();
   else if (routeStack[routeStack.length - 1] !== full) routeStack.push(full);
 
@@ -1049,6 +1056,8 @@ function renderHeader() {
     biblioteca: 'Biblioteca de ejercicios',
     video: 'Análisis - Vídeo',
     directo: 'En directo',
+    jugadoras: 'Jugadoras',
+    jugadora: (() => { const p = PLAYERS.find((x) => x.num === currentPlayerNum); return p ? `${p.num} · ${p.name}` : 'Jugadora'; })(),
     analisis: (curVideo() || {}).titulo || 'Análisis',
     juego: S.mode === 'partido' ? `Partido${S.info.rival ? ' vs ' + S.info.rival : ''}` : `Entreno${S.info.objetivo ? ' · ' + S.info.objetivo : ''}`,
   };
@@ -1128,6 +1137,7 @@ function renderMenu() {
 
   const isMatch = mode === 'partido';
   $('menuTotals').hidden = !isMatch;
+  $('menuPlayers').hidden = !isMatch;
   $('menuCalBox').hidden = !isMatch;
   $('menuOther').hidden = !isMatch;
   $('menuPlanBox').hidden = isMatch;
@@ -2207,6 +2217,7 @@ $('btnFinish').onclick = finish;
 $('btnSettings').onclick = openSettings;
 $('btnBack').onclick = goBack;
 $('menuTotals').onclick = () => go('totales');
+$('menuPlayers').onclick = () => go('jugadoras');
 document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
 window.addEventListener('hashchange', applyRoute);
 $('btnSquad').onclick = openSquad;

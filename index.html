@@ -54,6 +54,10 @@
         <h2>En directo</h2>
         <div id="menuLiveList"></div>
       </div>
+      <button id="menuPlayers" class="menu-btn">
+        <span class="menu-btn-title">Jugadoras</span>
+        <span class="menu-btn-sub">La ficha de cada una: minutos, goles, +/−, partido a partido, entrenos y vídeo</span>
+      </button>
       <button id="menuTotals" class="menu-btn">
         <span class="menu-btn-title">Totales</span>
         <span class="menu-btn-sub">Suma de todos los partidos: equipo y jugadoras</span>
@@ -306,6 +310,20 @@
     <section id="screen-directo" class="screen" hidden>
       <div id="liveHead"></div>
       <div id="liveBody"></div>
+    </section>
+
+    <!-- ===== Jugadoras: lista y ficha de cada una ===== -->
+    <section id="screen-jugadoras" class="screen" hidden>
+      <div id="jugList" class="jug-list"></div>
+    </section>
+    <section id="screen-jugadora" class="screen" hidden>
+      <div class="jug-bar">
+        <button type="button" id="jugPrev" class="ghost">‹ Anterior</button>
+        <button type="button" id="jugNext" class="ghost">Siguiente ›</button>
+        <span class="spacer"></span>
+        <button type="button" id="jugPrint" class="ghost">Imprimir / PDF</button>
+      </div>
+      <div id="jugBody" class="sum jug-body"></div>
     </section>
 
     <section id="screen-totales" class="screen" hidden>
@@ -608,6 +626,7 @@
   <script src="hls.min.js"></script>
   <script src="video.js"></script>
   <script src="directo.js"></script>
+  <script src="jugadoras.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

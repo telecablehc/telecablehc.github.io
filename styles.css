@@ -688,3 +688,39 @@ body.has-fake-fs { overflow: hidden; }
 .va-player:fullscreen #vaSeek, .va-player.fake-fs #vaSeek { flex: 1 0 120px; }
 
 .va-player:fullscreen .va-playbar, .va-player.fake-fs .va-playbar { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); }
+
+/* Fichas de las jugadoras */
+#screen-jugadoras, #screen-jugadora { padding: 12px 16px 40px; }
+.jug-list { display: grid; gap: 8px; }
+.jug-card { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; color: var(--text); }
+.jug-num { font-size: 26px; font-weight: 800; color: var(--brand); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.jug-num.big { font-size: 44px; min-width: 70px; }
+.jug-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.jug-main b { font-size: 18px; }
+.jug-main small { color: var(--muted); font-size: 13px; }
+.jug-go { font-size: 26px; color: var(--muted); }
+.jug-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.jug-bar .spacer { flex: 1; }
+.jug-bar button { padding: 8px 10px; font-size: 14px; }
+.jug-chart svg { max-height: 260px; }
+.jug-bar button:disabled { opacity: .4; }
+.jug-head { display: flex; align-items: center; gap: 12px; }
+.jug-head h3 { margin: 0; font-size: 26px; }
+.jug-body h4 { margin: 20px 0 6px; color: var(--brand); }
+.tile b.small-b { font-size: 20px; }
+.muted { color: var(--muted); }
+.jug-chart { margin: 12px 0 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 4px; }
+.jug-chart figcaption { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+.jug-chart svg { width: 100%; height: auto; display: block; }
+.jc-grid { stroke: var(--line); stroke-width: 1; }
+.jc-base { stroke: var(--muted); stroke-width: 1; }
+.jc-axis { fill: var(--muted); font-size: 11px; }
+.jc-label { fill: var(--text); font-size: 11px; }
+.jc-bar path { fill: var(--brand); }
+.jc-bar:hover path { opacity: .75; }
+.jug-video { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: grid; gap: 6px; justify-items: start; }
+.jug-video-head { display: flex; flex-direction: column; }
+.jug-video-head small { color: var(--muted); }
+.jug-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.jug-type { border: 1px solid var(--line); border-left: 4px solid var(--tc); border-radius: 8px; padding: 2px 8px; font-size: 13px; }
+#totals td a { color: var(--brand); font-weight: 600; }

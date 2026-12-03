@@ -67,6 +67,7 @@ let hls = null;         // reproductor HLS (enlaces de tiivii)
 let vaClock = { running: false, base: 0, since: 0 }; // cronómetro (OK Liga TV)
 let vaClipStart = null;  // inicio de un clip que se está creando
 let vaPlaylist = null;   // reproducción de una lista de tramos
+let vaMarkNav = null;    // { ids, i }: acciones de la lista (con el filtro de ese momento) para ir a la anterior / siguiente
 let vaHold = null;       // pausa automática en un dibujo
 let vaLastTime = 0;
 let vaDrawing = null;    // edición de un dibujo sobre el vídeo
@@ -544,7 +545,7 @@ function renderMarks(v) {
       s.textContent = `📊 En el marcador · ${m.stat.part}ªP ${fmt(m.stat.ms)}`;
       row.querySelector('.va-mark-go').append(s);
     }
-    row.querySelector('.va-mark-go').onclick = () => jumpTo(m.dibujo ? m.t : m.t - PRE_ROLL, m);
+    row.querySelector('.va-mark-go').onclick = () => goToMark(list, list.indexOf(m));
     row.querySelector('.danger').onclick = () => {
       if (!confirm(m.stat ? '¿Borrar esta marca? También se quita del marcador y la estadística del partido.' : '¿Borrar esta marca?')) return;
       if (m.stat) { const err = removeVideoStat(m.stat); if (err) { alert(err); return; } }
@@ -574,6 +575,7 @@ function jumpTo(t, mark = null) {
 // Reproduce varios tramos seguidos [[inicio, fin], …]
 function playSegments(segs, loop = false, label = '') {
   if (!segs.length) return;
+  vaMarkNav = null;
   vaPlaylist = { segs, i: 0, loop, label };
   vid().currentTime = segs[0][0];
   vid().play();
@@ -588,17 +590,75 @@ function stopPlaylist() {
   renderPlayBar();
 }
 
-// Barra "Viendo el clip … [Volver al partido]" mientras se reproduce una lista de tramos
+// Barra de navegación debajo del vídeo:
+// - viendo acciones seguidas: "Acción 3 de 8 · ‹ Anterior · Siguiente › · ✕ Volver al partido"
+// - después de tocar una acción de la lista: "Acción 3 de 12 · Gol a favor 12:30 · ‹ Anterior · Siguiente › · ✕"
 function renderPlayBar() {
   const bar = $('vaPlayBar');
   if (!bar) return;
-  bar.hidden = !vaPlaylist;
-  if (!vaPlaylist) { bar.replaceChildren(); return; }
+  const v = curVideo();
+  if (vaMarkNav && v) vaMarkNav.ids = vaMarkNav.ids.filter((id) => v.marcas.some((m) => m.id === id));
+  if (vaMarkNav && (!vaMarkNav.ids.length || !v)) vaMarkNav = null;
+  bar.hidden = !vaPlaylist && !vaMarkNav;
+  if (bar.hidden) { bar.replaceChildren(); return; }
+  const btn = (text, cls, fn, disabled = false) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: text, disabled });
+    b.onclick = fn;
+    return b;
+  };
   const txt = document.createElement('span');
-  txt.textContent = `▶ Viendo ${vaPlaylist.label || 'un tramo'}`;
-  const exit = Object.assign(document.createElement('button'), { className: 'primary small-btn', textContent: '✕ Volver al partido' });
-  exit.onclick = () => { stopPlaylist(); toast('Ya puedes ver el partido entero'); };
-  bar.replaceChildren(txt, exit);
+  txt.className = 'va-playbar-txt';
+  const nav = document.createElement('span');
+  nav.className = 'va-playbar-nav';
+  if (vaPlaylist) {
+    const n = vaPlaylist.segs.length, i = vaPlaylist.i;
+    txt.textContent = n > 1 ? `▶ Viendo ${vaPlaylist.label || 'un tramo'} · ${i + 1} de ${n}` : `▶ Viendo ${vaPlaylist.label || 'un tramo'}`;
+    if (n > 1) nav.append(btn('‹ Anterior', 'ghost small-btn va-prev', () => stepPlaylist(-1), i === 0 && !vaPlaylist.loop),
+      btn('Siguiente ›', 'ghost small-btn va-next', () => stepPlaylist(1), i === n - 1 && !vaPlaylist.loop));
+    nav.append(btn('✕ Volver al partido', 'primary small-btn', () => { stopPlaylist(); toast('Ya puedes ver el partido entero'); }));
+  } else {
+    const { ids, i } = vaMarkNav;
+    const m = v.marcas.find((x) => x.id === ids[i]);
+    txt.textContent = `Acción ${i + 1} de ${ids.length}${m ? ` · ${markInfo(v, m)[1]} ${fmtVT(m.t)}` : ''}`;
+    nav.append(btn('‹ Anterior', 'ghost small-btn va-prev', () => stepMark(-1), i === 0),
+      btn('Siguiente ›', 'ghost small-btn va-next', () => stepMark(1), i === ids.length - 1),
+      btn('✕', 'ghost small-btn', () => { vaMarkNav = null; renderPlayBar(); }));
+  }
+  bar.replaceChildren(txt, nav);
+}
+
+// Acciones seguidas: ir al tramo anterior / siguiente
+function stepPlaylist(d) {
+  if (!vaPlaylist) return;
+  const n = vaPlaylist.segs.length;
+  let i = vaPlaylist.i + d;
+  if (i < 0 || i >= n) { if (!vaPlaylist.loop) return; i = (i + n) % n; }
+  vaPlaylist.i = i;
+  showOverlay(null);
+  vid().currentTime = vaPlaylist.segs[i][0];
+  vid().play().catch(() => {});
+  renderPlayBar();
+}
+
+// Ir a una acción de la lista (y recordar la lista para ir a la anterior / siguiente)
+function goToMark(list, i) {
+  const m = list[i];
+  if (!m) return;
+  jumpTo(m.dibujo ? m.t : m.t - PRE_ROLL, m);
+  const v = curVideo();
+  if (!playsInApp(v) || !loadedFiles[v.id]) return;
+  vaMarkNav = { ids: list.map((x) => x.id), i };
+  renderPlayBar();
+}
+
+function stepMark(d) {
+  const v = curVideo();
+  if (!vaMarkNav || !v) return;
+  const list = vaMarkNav.ids.map((id) => v.marcas.find((m) => m.id === id)).filter(Boolean);
+  const i = vaMarkNav.i + d;
+  if (i < 0 || i >= list.length) return;
+  showOverlay(null);
+  goToMark(list, i);
 }
 
 // Si se va (con la barra, ±5 s…) a un momento fuera del tramo que se está viendo, se deja la lista
@@ -692,7 +752,7 @@ function renderClips(v) {
       row.querySelector('b').textContent = c.nombre;
       row.querySelector('small').textContent = `${fmtVT(c.inicio)} – ${fmtVT(c.fin)} · ${Math.round(c.fin - c.inicio)} s${nDraw ? ` · ✏️ ${nDraw} dibujo${nDraw > 1 ? 's' : ''}` : ''}${(c.leyendas || []).length ? ` · 💬 ${c.leyendas.length} leyenda${c.leyendas.length > 1 ? 's' : ''}` : ''}`;
       const play = row.querySelector('.va-c-play');
-      if (canPlay) play.onclick = () => openClipWindow(c);
+      if (canPlay) play.onclick = () => openClipWindow(c, Object.values(groups).flat());
       else if (playsInApp(v)) play.onclick = () => notLoaded(v);
       else { play.textContent = '📺 Ver en OK Liga TV'; play.onclick = () => alert(`Ve a ${fmtVT(c.inicio)} en OK Liga TV (hasta ${fmtVT(c.fin)}).`); }
       const dl = row.querySelector('.va-c-dl');
@@ -902,7 +962,7 @@ function onTimeUpdate() {
       if (vaPlaylist.i >= vaPlaylist.segs.length) {
         if (vaPlaylist.loop) vaPlaylist.i = 0; else { stopPlaylist(); video.pause(); }
       }
-      if (vaPlaylist) video.currentTime = vaPlaylist.segs[vaPlaylist.i][0];
+      if (vaPlaylist) { video.currentTime = vaPlaylist.segs[vaPlaylist.i][0]; renderPlayBar(); }
     }
   }
   // parar en los dibujos
@@ -926,6 +986,7 @@ function onTimeUpdate() {
 }
 
 function pauseAnalysisVideo() {
+  vaMarkNav = null;
   if (fsActive($('vaPlayer'))) exitFullscreen($('vaPlayer'));
   try { vid().pause(); } catch {}
   stopPlaylist();
@@ -1340,13 +1401,20 @@ function openKeyboardEditor(kbIn, fromId = null, isNew = false) {
 // El clip se ve en otro reproductor encima de la app; el partido se queda parado donde estaba.
 let clipWin = null; // { clip, hls, hold, last, draws }
 
-function openClipWindow(c) {
+// list: los clips de la lista (en su orden), para ir al anterior / siguiente desde la ventana
+function openClipWindow(c, list = [c]) {
   const v = curVideo(), loaded = v && loadedFiles[v.id];
   if (!loaded) { notLoaded(v); return; }
-  pauseAnalysisVideo();
+  if (!$('dlgClip').open) pauseAnalysisVideo();
   closeClipSource();
   const video = $('clipVideo');
-  clipWin = { clip: c, hls: null, hold: null, last: c.inicio, draws: v.marcas.filter((m) => m.dibujo && m.t >= c.inicio && m.t <= c.fin) };
+  const ids = list.map((x) => x.id);
+  const pos = ids.indexOf(c.id);
+  $('clipPos').textContent = ids.length > 1 ? `${pos + 1} de ${ids.length}` : '';
+  $('clipPrev').hidden = $('clipNext').hidden = ids.length < 2;
+  $('clipPrev').disabled = pos <= 0;
+  $('clipNext').disabled = pos >= ids.length - 1;
+  clipWin = { clip: c, ids, hls: null, hold: null, last: c.inicio, draws: v.marcas.filter((m) => m.dibujo && m.t >= c.inicio && m.t <= c.fin) };
   $('clipTitle').textContent = c.nombre;
   const nDraw = clipWin.draws.length;
   $('clipSub').textContent = `${c.tema || 'Sin tema'} · ${fmtVT(c.inicio)} – ${fmtVT(c.fin)}${nDraw ? ` · ✏️ ${nDraw} dibujo${nDraw > 1 ? 's' : ''}` : ''}`;
@@ -1366,7 +1434,7 @@ function openClipWindow(c) {
   applyVolume();
   const start = () => { if (!clipWin) return; video.currentTime = c.inicio; video.play().catch(() => {}); };
   if (video.readyState >= 1) start(); else video.addEventListener('loadedmetadata', start, { once: true });
-  $('dlgClip').showModal();
+  if (!$('dlgClip').open) $('dlgClip').showModal();
   renderClipCaps();
   clipTick();
   const loop = () => { if (!clipWin || !$('dlgClip').open) { $('clipCaption').hidden = true; return; } renderClipCaption(); requestAnimationFrame(loop); };
@@ -1556,6 +1624,15 @@ function initClipWindow() {
   $('clipSpeed').onchange = () => { video.playbackRate = +$('clipSpeed').value; };
   $('clipDl').onclick = () => { if (!clipWin) return; const c = clipWin.clip; closeClipWindow(); downloadClip(c, $('clipDl')); };
   $('clipClose').onclick = closeClipWindow;
+  const stepClip = (d) => {
+    const v = curVideo();
+    if (!clipWin || !v) return;
+    const list = clipWin.ids.map((id) => v.clips.find((x) => x.id === id)).filter(Boolean);
+    const i = list.findIndex((x) => x.id === clipWin.clip.id) + d;
+    if (i >= 0 && i < list.length) openClipWindow(list[i], list);
+  };
+  $('clipPrev').onclick = () => stepClip(-1);
+  $('clipNext').onclick = () => stepClip(1);
   $('clipCapAdd').onclick = () => editClipCaption(null);
   $('dlgClip').addEventListener('close', closeClipSource);
   window.addEventListener('resize', () => { if (clipWin && $('clipOverlay').classList.contains('visible')) layoutOverlay(video, $('clipOverlay')); });

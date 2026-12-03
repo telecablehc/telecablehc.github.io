@@ -153,6 +153,8 @@
           <button type="button" id="vaFull" class="ghost va-full" title="Pantalla completa">⛶ Pantalla completa</button>
           <input id="vaSeek" type="range" min="0" max="1000" value="0">
         </div>
+        <!-- Viendo acciones o un tramo: anterior / siguiente / volver al partido -->
+        <div id="vaPlayBar" class="banner info va-playbar" hidden></div>
         </div>
       </div>
 
@@ -176,7 +178,6 @@
         <label class="check va-auto"><input type="checkbox" id="vaAutoPause" checked> Pararse en los dibujos</label>
       </div>
       <div id="vaClipBar" class="banner info" hidden></div>
-      <div id="vaPlayBar" class="banner info va-playbar" hidden></div>
       <div id="vaDrawBar" class="va-drawbar" hidden></div>
 
       <h2>Marcar acción</h2>
@@ -203,6 +204,11 @@
     <dialog id="dlgClip" class="clip-dialog">
       <div class="clip-head">
         <div class="clip-title"><b id="clipTitle"></b><small id="clipSub"></small></div>
+        <div class="clip-nav">
+          <button type="button" id="clipPrev" class="ghost" title="Clip anterior">‹ Anterior</button>
+          <span id="clipPos" class="clip-pos"></span>
+          <button type="button" id="clipNext" class="ghost" title="Clip siguiente">Siguiente ›</button>
+        </div>
         <button type="button" id="clipClose" class="ghost">✕ Cerrar</button>
       </div>
       <div id="clipPlayer" class="va-player">

@@ -608,7 +608,13 @@ dialog.clip-dialog { width: min(1100px, calc(100vw - 12px)); max-height: 96vh; p
 @media (hover: none) { .va-key { display: none; } } /* en tablet/móvil no hay teclado físico */
 .va-tag.pressed { transform: scale(.94); filter: brightness(1.25); }
 .kb-row input.kb-key { flex: 0 0 52px; width: 52px; text-align: center; text-transform: uppercase; font-weight: 700; padding: 9px 4px; }
-.va-playbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.va-playbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.va-playbar-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.va-playbar button:disabled { opacity: .4; }
+.clip-nav { display: flex; align-items: center; gap: 6px; }
+.clip-nav button:disabled { opacity: .4; }
+.clip-pos { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clip-head { flex-wrap: wrap; }
 .va-stat { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 0 0 10px; font-size: 14px; }
 .va-stat label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .va-stat input { width: 20px; height: 20px; }
@@ -680,3 +686,5 @@ body.has-fake-fs { overflow: hidden; }
 .va-player:fullscreen .va-controls, .va-player.fake-fs .va-controls { flex-wrap: nowrap; overflow-x: auto; }
 .va-player:fullscreen .va-controls > *, .va-player.fake-fs .va-controls > * { flex-shrink: 0; }
 .va-player:fullscreen #vaSeek, .va-player.fake-fs #vaSeek { flex: 1 0 120px; }
+
+.va-player:fullscreen .va-playbar, .va-player.fake-fs .va-playbar { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); }

@@ -653,3 +653,30 @@ dialog.clip-dialog { width: min(1100px, calc(100vw - 12px)); max-height: 96vh; p
 .live-grid .card { cursor: default; }
 .live-events { display: grid; gap: 6px; margin-bottom: 8px; }
 .live-summary { background: var(--panel); border-radius: var(--radius); padding: 12px; overflow-x: auto; }
+
+/* Pantalla completa del vídeo (análisis y clips): vídeo + dibujos + leyendas + controles */
+.va-player:fullscreen, .va-player:-webkit-full-screen, .va-player.fake-fs {
+  display: flex; flex-direction: column; background: #000; color: #fff;
+  width: 100vw; height: 100vh; padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  box-sizing: border-box;
+}
+.va-player.fake-fs { position: fixed; inset: 0; z-index: 1000; height: 100dvh; }
+body.has-fake-fs { overflow: hidden; }
+.va-player:fullscreen .va-stage, .va-player:-webkit-full-screen .va-stage, .va-player.fake-fs .va-stage {
+  flex: 1; min-height: 0; border-radius: 0; display: flex; align-items: center; justify-content: center;
+}
+.va-player:fullscreen video, .va-player:-webkit-full-screen video, .va-player.fake-fs video {
+  width: 100%; height: 100%; max-height: none; object-fit: contain;
+}
+.va-player:fullscreen .va-controls, .va-player:-webkit-full-screen .va-controls, .va-player.fake-fs .va-controls { margin-top: 6px; }
+.va-player:fullscreen .ghost, .va-player:-webkit-full-screen .ghost, .va-player.fake-fs .ghost,
+.va-player:fullscreen select, .va-player.fake-fs select { color: #fff; border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.08); }
+.va-player:fullscreen .va-time, .va-player.fake-fs .va-time { color: #fff; }
+.va-player:fullscreen .check, .va-player.fake-fs .check { color: #fff; }
+.va-player:fullscreen .clip-caption, .va-player.fake-fs .clip-caption { font-size: clamp(18px, 3vw, 40px); }
+.va-full.on { border-color: var(--warn); }
+.va-player:fullscreen #clipDl, .va-player:-webkit-full-screen #clipDl, .va-player.fake-fs #clipDl { display: none; }
+.va-player:fullscreen .va-time, .va-player.fake-fs .va-time { white-space: nowrap; }
+.va-player:fullscreen .va-controls, .va-player.fake-fs .va-controls { flex-wrap: nowrap; overflow-x: auto; }
+.va-player:fullscreen .va-controls > *, .va-player.fake-fs .va-controls > * { flex-shrink: 0; }
+.va-player:fullscreen #vaSeek, .va-player.fake-fs #vaSeek { flex: 1 0 120px; }

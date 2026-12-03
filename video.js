@@ -926,6 +926,7 @@ function onTimeUpdate() {
 }
 
 function pauseAnalysisVideo() {
+  if (fsActive($('vaPlayer'))) exitFullscreen($('vaPlayer'));
   try { vid().pause(); } catch {}
   stopPlaylist();
   if (vaDrawing) endDrawing(false);
@@ -1382,6 +1383,7 @@ function closeClipSource() {
 }
 
 function closeClipWindow() {
+  exitFullscreen($('clipPlayer'));
   closeClipSource();
   if ($('dlgClip').open) $('dlgClip').close();
 }
@@ -1559,6 +1561,60 @@ function initClipWindow() {
   window.addEventListener('resize', () => { if (clipWin && $('clipOverlay').classList.contains('visible')) layoutOverlay(video, $('clipOverlay')); });
 }
 
+// ---------- Pantalla completa (vídeo + dibujos + leyendas + controles) ----------
+// Se pone en pantalla completa el reproductor entero, no solo el <video>, para que se sigan viendo
+// los dibujos, las leyendas y los botones. Donde el navegador no lo permite (iPhone), se simula
+// ocupando toda la pantalla.
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsActive = (box) => fsElement() === box || box.classList.contains('fake-fs');
+
+function toggleFullscreen(box) {
+  if (fsActive(box)) { exitFullscreen(box); return; }
+  const req = box.requestFullscreen || box.webkitRequestFullscreen;
+  const fake = () => { box.classList.add('fake-fs'); document.body.classList.add('has-fake-fs'); onFullscreenChange(); };
+  if (!req) { fake(); return; }
+  try {
+    const p = req.call(box);
+    if (p && p.catch) p.catch(fake);
+  } catch { fake(); }
+  // en móvil, mejor en horizontal (si el navegador lo permite)
+  try { screen.orientation.lock('landscape').catch(() => {}); } catch {}
+}
+
+function exitFullscreen(box = null) {
+  document.querySelectorAll('.va-player.fake-fs').forEach((b) => { if (!box || b === box) b.classList.remove('fake-fs'); });
+  if (!document.querySelector('.fake-fs')) document.body.classList.remove('has-fake-fs');
+  const el = fsElement();
+  if (el && (!box || el === box)) {
+    try { (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {}); } catch {}
+  }
+  try { screen.orientation.unlock(); } catch {}
+  onFullscreenChange();
+}
+
+function onFullscreenChange() {
+  [['vaPlayer', 'vaFull'], ['clipPlayer', 'clipFull']].forEach(([box, btn]) => {
+    const on = fsActive($(box));
+    $(btn).textContent = on ? '✕ Salir' : '⛶ Pantalla completa';
+    $(btn).title = on ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa';
+    $(btn).classList.toggle('on', on);
+  });
+  // la capa de dibujo tiene que volver a encajar en el nuevo tamaño del vídeo
+  requestAnimationFrame(() => {
+    layoutOverlay();
+    if ($('clipOverlay').classList.contains('visible')) layoutOverlay($('clipVideo'), $('clipOverlay'));
+  });
+}
+
+function initFullscreen() {
+  $('vaFull').onclick = () => toggleFullscreen($('vaPlayer'));
+  $('clipFull').onclick = () => toggleFullscreen($('clipPlayer'));
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+  // Esc también sale de la pantalla completa simulada
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.querySelector('.fake-fs')) { ev.preventDefault(); exitFullscreen(); } });
+}
+
 // ---------- Volumen (el mismo para el partido y los clips; se recuerda en este dispositivo) ----------
 const KEY_VOLUME = 'hoquei.volumen';
 let volume = (() => { try { return { v: 1, muted: false, ...JSON.parse(localStorage.getItem(KEY_VOLUME) || '{}') }; } catch { return { v: 1, muted: false }; } })();
@@ -1628,6 +1684,7 @@ function initVideo() {
   video.addEventListener('loadedmetadata', () => { layoutOverlay(); vaTick(); });
   video.addEventListener('seeked', () => { vaLastTime = video.currentTime - 0.01; onTimeUpdate(); });
   window.addEventListener('resize', layoutOverlay);
+  initFullscreen();
   video.onclick = () => { if (!vaDrawing) (video.paused ? video.play() : video.pause()); };
   $('vaPlay').onclick = () => (video.paused ? video.play() : video.pause());
   $('vaBack5').onclick = () => userSeek(Math.max(0, video.currentTime - 5));

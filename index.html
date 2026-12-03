@@ -134,6 +134,7 @@
             <a id="vaStreamLink" class="ghost file-btn" target="_blank" rel="noopener">Abrir en tiivii ↗</a>
           </div>
         </div>
+        <div id="vaPlayer" class="va-player">
         <div id="vaStage" class="va-stage" hidden>
           <video id="vaVideo" playsinline preload="metadata"></video>
           <svg id="vaOverlay" class="va-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -149,7 +150,9 @@
             <option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option>
           </select>
           <span class="va-volbox"><button type="button" id="vaMute" class="ghost va-mute" title="Silenciar / activar el sonido">🔊</button><input id="vaVol" class="va-vol" type="range" min="0" max="100" value="100" title="Volumen" aria-label="Volumen"></span>
+          <button type="button" id="vaFull" class="ghost va-full" title="Pantalla completa">⛶ Pantalla completa</button>
           <input id="vaSeek" type="range" min="0" max="1000" value="0">
+        </div>
         </div>
       </div>
 
@@ -202,6 +205,7 @@
         <div class="clip-title"><b id="clipTitle"></b><small id="clipSub"></small></div>
         <button type="button" id="clipClose" class="ghost">✕ Cerrar</button>
       </div>
+      <div id="clipPlayer" class="va-player">
       <div class="va-stage clip-stage">
         <video id="clipVideo" playsinline preload="auto"></video>
         <svg id="clipOverlay" class="va-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -219,7 +223,9 @@
         <span class="va-volbox"><button type="button" id="clipMute" class="ghost va-mute" title="Silenciar / activar el sonido">🔊</button><input id="clipVol" class="va-vol" type="range" min="0" max="100" value="100" title="Volumen" aria-label="Volumen"></span>
         <label class="check"><input type="checkbox" id="clipLoop" checked> Repetir</label>
         <span class="spacer"></span>
+        <button type="button" id="clipFull" class="ghost va-full" title="Pantalla completa">⛶ Pantalla completa</button>
         <button type="button" id="clipDl" class="ghost">⬇ Descargar</button>
+      </div>
       </div>
       <div class="clip-caps">
         <div class="clip-caps-head">

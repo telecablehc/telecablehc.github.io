@@ -732,7 +732,12 @@ function renderClips(v) {
     className: 'primary', textContent: `⬇ Descargar ${vaFilter.tema === 'todos' ? 'todos' : 'los de «' + vaFilter.tema + '»'} (${visible.length})`,
   });
   allBtn.onclick = () => (canPlay ? downloadAllClips(Object.values(groups).flat(), allBtn) : notLoaded(v));
-  all.append(allBtn);
+  // ▶ ver todos los clips que se ven, uno detrás de otro, en la ventana del clip
+  const seeBtn = Object.assign(document.createElement('button'), {
+    className: 'primary', textContent: `▶ Ver ${vaFilter.tema === 'todos' ? 'todos' : 'los de «' + vaFilter.tema + '»'} (${visible.length})`,
+  });
+  seeBtn.onclick = () => { const l = Object.values(groups).flat(); if (canPlay) openClipWindow(l[0], l, true); else notLoaded(v); };
+  all.append(seeBtn, allBtn);
   all.hidden = !playsInApp(v) || !visible.length;
   box.replaceChildren(all, ...Object.entries(groups).flatMap(([tema, clips]) => {
     const h = document.createElement('h4');
@@ -1402,23 +1407,36 @@ function openKeyboardEditor(kbIn, fromId = null, isNew = false) {
 let clipWin = null; // { clip, hls, hold, last, draws }
 
 // list: los clips de la lista (en su orden), para ir al anterior / siguiente desde la ventana
-function openClipWindow(c, list = [c]) {
+// all: «▶ Ver todos»: al terminar un clip se pasa solo al siguiente
+function openClipWindow(c, list = [c], all = false) {
   const v = curVideo(), loaded = v && loadedFiles[v.id];
   if (!loaded) { notLoaded(v); return; }
-  if (!$('dlgClip').open) pauseAnalysisVideo();
-  closeClipSource();
   const video = $('clipVideo');
+  // ya abierta con el mismo vídeo (anterior / siguiente / ver todos): se cambia de clip sin recargar
+  const reuse = $('dlgClip').open && clipWin && clipWin.src === loaded.url && video.readyState >= 1;
+  if (!$('dlgClip').open) pauseAnalysisVideo();
+  if (reuse) clearTimeout(clipWin.hold);
+  else closeClipSource();
   const ids = list.map((x) => x.id);
   const pos = ids.indexOf(c.id);
-  $('clipPos').textContent = ids.length > 1 ? `${pos + 1} de ${ids.length}` : '';
+  $('clipPos').textContent = ids.length > 1 ? `${all ? '▶ Viendo todos · ' : ''}${pos + 1} de ${ids.length}` : '';
   $('clipPrev').hidden = $('clipNext').hidden = ids.length < 2;
   $('clipPrev').disabled = pos <= 0;
   $('clipNext').disabled = pos >= ids.length - 1;
-  clipWin = { clip: c, ids, hls: null, hold: null, last: c.inicio, draws: v.marcas.filter((m) => m.dibujo && m.t >= c.inicio && m.t <= c.fin) };
+  const draws = v.marcas.filter((m) => m.dibujo && m.t >= c.inicio && m.t <= c.fin);
+  if (reuse) Object.assign(clipWin, { clip: c, ids, all, hold: null, last: c.inicio, draws });
+  else clipWin = { clip: c, ids, all, src: loaded.url, hls: null, hold: null, last: c.inicio, draws };
   $('clipTitle').textContent = c.nombre;
-  const nDraw = clipWin.draws.length;
+  const nDraw = draws.length;
   $('clipSub').textContent = `${c.tema || 'Sin tema'} · ${fmtVT(c.inicio)} – ${fmtVT(c.fin)}${nDraw ? ` · ✏️ ${nDraw} dibujo${nDraw > 1 ? 's' : ''}` : ''}`;
   showClipOverlay(null);
+  if (reuse) {
+    video.currentTime = c.inicio;
+    video.play().catch(() => {});
+    renderClipCaps();
+    clipTick();
+    return;
+  }
   if (loaded.stream) {
     video.crossOrigin = 'anonymous';
     if (window.Hls && Hls.isSupported()) {
@@ -1437,7 +1455,9 @@ function openClipWindow(c, list = [c]) {
   if (!$('dlgClip').open) $('dlgClip').showModal();
   renderClipCaps();
   clipTick();
-  const loop = () => { if (!clipWin || !$('dlgClip').open) { $('clipCaption').hidden = true; return; } renderClipCaption(); requestAnimationFrame(loop); };
+  // un solo bucle de leyendas por ventana abierta
+  const token = (openClipWindow.loop = (openClipWindow.loop || 0) + 1);
+  const loop = () => { if (!clipWin || !$('dlgClip').open || openClipWindow.loop !== token) { if (openClipWindow.loop === token) $('clipCaption').hidden = true; return; } renderClipCaption(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
 
@@ -1572,7 +1592,13 @@ function onClipTime() {
   if (!clipWin) return;
   const video = $('clipVideo'), c = clipWin.clip, t = video.currentTime;
   if (t >= c.fin) {
-    if ($('clipLoop').checked) { video.currentTime = c.inicio; clipWin.last = c.inicio; }
+    if (clipWin.all) {
+      // ver todos: al siguiente; al final, otra vez desde el primero si «Repetir» está marcado
+      const last = clipWin.ids.indexOf(c.id) >= clipWin.ids.length - 1;
+      if (!last) { stepClip(1); return; }
+      if ($('clipLoop').checked) { stepClip(-(clipWin.ids.length - 1)); return; }
+      video.pause();
+    } else if ($('clipLoop').checked) { video.currentTime = c.inicio; clipWin.last = c.inicio; }
     else { video.pause(); }
   } else if (t < c.inicio - 1 && video.readyState >= 1) {
     video.currentTime = c.inicio;
@@ -1595,6 +1621,15 @@ function onClipTime() {
   if (!clipWin.hold && !video.paused) showClipOverlay(null);
   clipWin.last = t;
   clipTick();
+}
+
+// Clip anterior / siguiente de la lista de la ventana (d = −1 / +1)
+function stepClip(d) {
+  const v = curVideo();
+  if (!clipWin || !v) return;
+  const list = clipWin.ids.map((id) => v.clips.find((x) => x.id === id)).filter(Boolean);
+  const i = list.findIndex((x) => x.id === clipWin.clip.id) + d;
+  if (i >= 0 && i < list.length) openClipWindow(list[i], list, clipWin.all);
 }
 
 function initClipWindow() {
@@ -1624,13 +1659,6 @@ function initClipWindow() {
   $('clipSpeed').onchange = () => { video.playbackRate = +$('clipSpeed').value; };
   $('clipDl').onclick = () => { if (!clipWin) return; const c = clipWin.clip; closeClipWindow(); downloadClip(c, $('clipDl')); };
   $('clipClose').onclick = closeClipWindow;
-  const stepClip = (d) => {
-    const v = curVideo();
-    if (!clipWin || !v) return;
-    const list = clipWin.ids.map((id) => v.clips.find((x) => x.id === id)).filter(Boolean);
-    const i = list.findIndex((x) => x.id === clipWin.clip.id) + d;
-    if (i >= 0 && i < list.length) openClipWindow(list[i], list);
-  };
   $('clipPrev').onclick = () => stepClip(-1);
   $('clipNext').onclick = () => stepClip(1);
   $('clipCapAdd').onclick = () => editClipCaption(null);

@@ -96,7 +96,7 @@ function renderPlayersList() {
 function minutesChart(T) {
   const games = T.games;
   if (!games.length) return '';
-  const W = Math.max(360, games.length * 26 + 30), H = 180, padL = 28, padB = 20, padT = 16; // en el móvil se ve a ~1:1
+  const W = Math.max(360, games.length * 26 + 30), H = 180, padL = 28, padB = 20, padT = 22; // en el móvil se ve a ~1:1
   const maxMin = Math.max(50, ...games.map((g) => Math.ceil(g.ms / 60000)));
   const step = (W - padL) / games.length;
   const bw = Math.max(4, Math.min(34, step - 6));
@@ -115,9 +115,10 @@ function minutesChart(T) {
     svg += `<g class="jc-bar"><title>${escapeHtml(tip)}</title><rect x="${padL + i * step}" y="${padT}" width="${step}" height="${H - padT - padB}" fill="transparent"/>${d ? `<path d="${d}"/>` : ''}`;
     // bola de hockey (negra, como en los dibujos) encima de la barra; con el número si marcó más de uno
     if (g.goals) {
-      const cx = x + bw / 2 - (g.goals > 1 ? 5 : 0), cy = top - 9;
-      svg += `<circle cx="${cx}" cy="${cy}" r="4.5" class="jc-ball"/>`;
-      if (g.goals > 1) svg += `<text x="${cx + 7}" y="${cy + 4}" class="jc-label">${g.goals}</text>`;
+      const cx = x + bw / 2 - (g.goals > 1 ? 6 : 0), cy = top - 11;
+      svg += `<circle cx="${cx}" cy="${cy}" r="7" class="jc-ball-halo"/><circle cx="${cx}" cy="${cy}" r="6" fill="url(#jcBall)"/>` +
+        `<ellipse cx="${cx - 2}" cy="${cy - 2.6}" rx="2.4" ry="1.4" fill="#fff" opacity=".55"/>`;
+      if (g.goals > 1) svg += `<text x="${cx + 9}" y="${cy + 4}" class="jc-label">${g.goals}</text>`;
     }
     svg += '</g>';
     if (games.length <= 12 || i % Math.ceil(games.length / 12) === 0) {
@@ -126,6 +127,8 @@ function minutesChart(T) {
     }
   });
   svg += `<line x1="${padL}" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="jc-base"/>`;
+  // bola de hockey: negra brillante, con reflejo (degradado)
+  svg = `<defs><radialGradient id="jcBall" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#6b6b6b"/><stop offset=".35" stop-color="#262626"/><stop offset="1" stop-color="#000"/></radialGradient></defs>` + svg;
   return `<figure class="jug-chart"><figcaption>Minutos por partido</figcaption>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Minutos jugados en cada partido">${svg}</svg></figure>`;
 }

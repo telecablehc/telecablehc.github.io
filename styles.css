@@ -724,4 +724,5 @@ body.has-fake-fs { overflow: hidden; }
 .jug-types { display: flex; flex-wrap: wrap; gap: 6px; }
 .jug-type { border: 1px solid var(--line); border-left: 4px solid var(--tc); border-radius: 8px; padding: 2px 8px; font-size: 13px; }
 #totals td a { color: var(--brand); font-weight: 600; }
-.jc-ball { fill: #111; stroke: #fff; stroke-width: 1.5; }
+/* bola: borde claro para que se vea también sobre fondo oscuro */
+.jc-ball-halo { fill: #c9ced4; }

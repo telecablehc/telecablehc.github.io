@@ -19,7 +19,29 @@ const fisAllowed = () => typeof isTester === 'function' && isTester();
 const loadFisico = () => load(KEY_FISICO, []);
 const findFisico = (id) => loadFisico().find((p) => p.id === id) || null;
 const saveFisico = (plan) => upsert(KEY_FISICO, 'fisico', plan);
-const fisExercise = () => ({ id: uid(), nombre: '', series: '', reps: '', carga: '', descanso: '', notas: '', video: '' });
+const fisExercise = () => ({ id: uid(), nombre: '', series: '', reps: '', carga: '', descanso: '', notas: '', video: '', imagen: null });
+
+// ---------- Imagen de cada ejercicio ----------
+// Se reduce (máx. 800 px) y se guarda como JPEG dentro del plan: { src: 'data:image/jpeg;base64,…', w, h }.
+// Así va con el plan (sincronización, copia de seguridad, Word y PDF) sin depender de otro servicio.
+async function fisImageFromFile(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se puede leer la imagen')); i.src = url; });
+    for (const [max, q] of [[800, 0.8], [700, 0.7], [560, 0.65]]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); // PNG con transparencia → fondo blanco
+      g.drawImage(img, 0, 0, w, h);
+      const src = c.toDataURL('image/jpeg', q);
+      if (src.length < 160000 || max === 560) return { src, w, h };
+    }
+  } finally { URL.revokeObjectURL(url); }
+}
+// ¿Se ha guardado de verdad? (el almacenamiento del navegador puede estar lleno)
+const fisStored = (plan) => { try { return (localStorage.getItem(KEY_FISICO) || '').includes(plan.id) && JSON.parse(localStorage.getItem(KEY_FISICO)).some((p) => JSON.stringify(p) === JSON.stringify(plan)); } catch { return false; } };
 
 // ---------- Vídeo de cada ejercicio (enlace: YouTube, Instagram, Google Drive, Vimeo, un .mp4…) ----------
 
@@ -202,6 +224,11 @@ function renderFisicoPlan(force = false) {
         </div>
         <textarea data-x="notas" class="fis-ex-notes" rows="2" placeholder="Explicación: cómo se hace, técnica, variantes…">${e(x.notas || '')}</textarea>
         <div class="fis-ex-preview"></div>
+        <div class="fis-ex-img">
+          ${x.imagen ? `<img src="${x.imagen.src}" alt="Imagen del ejercicio">` : ''}
+          <label class="ghost small fis-img-add">🖼 ${x.imagen ? 'Cambiar imagen' : 'Añadir imagen'}<input type="file" accept="image/*" hidden></label>
+          ${x.imagen ? '<button class="ghost small danger fis-img-del" type="button">Quitar imagen</button>' : ''}
+        </div>
         <div class="fis-ex-video">
           <span class="fis-vid-ico" aria-hidden="true">🎬</span>
           <input data-x="video" type="url" inputmode="url" placeholder="Vídeo: pega el enlace (YouTube, Instagram, Drive…)" value="${e(x.video || '')}">
@@ -213,6 +240,25 @@ function renderFisicoPlan(force = false) {
       syncSee();
       vin.addEventListener('input', syncSee);
       see.onclick = () => openFisVideo(x);
+      const fileIn = card.querySelector('.fis-img-add input');
+      fileIn.onchange = async () => {
+        const file = fileIn.files[0];
+        fileIn.value = '';
+        if (!file) return;
+        let im;
+        try { im = await fisImageFromFile(file); } catch (err) { alert(err.message || 'No se puede leer la imagen.'); return; }
+        const before = x.imagen;
+        x.imagen = im;
+        fisSaveNow(plan);
+        if (!fisStored(plan)) {
+          x.imagen = before;
+          fisSaveNow(plan);
+          alert('No queda espacio en este dispositivo para más imágenes. Quita alguna imagen de otros planes (o usa imágenes más pequeñas) e inténtalo otra vez.');
+        }
+        renderFisicoPlan(true);
+      };
+      const del = card.querySelector('.fis-img-del');
+      if (del) del.onclick = () => { if (!confirm('¿Quitar la imagen de este ejercicio?')) return; x.imagen = null; fisSaveNow(plan); renderFisicoPlan(true); };
       // cómo quedará en el documento
       const prev = card.querySelector('.fis-ex-preview');
       const showPrev = () => {
@@ -266,9 +312,12 @@ const fisFileName = (plan, ext) => `preparacion-fisica-${plan.fecha || today()}-
   .replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'plan'}.${ext}`;
 const fisMetaLine = (plan) => [fmtDate(plan.fecha), plan.grupo, plan.objetivo, plan.material ? 'Material: ' + plan.material : '',
   plan.duracion ? plan.duracion + ' min' : ''].filter((v) => v && v !== '—').join(' · ');
-const fisHasContent = (x) => FIS_COLS.some(([k]) => (x[k] || '').trim()) || fisVideoUrl(x.video);
+const fisHasContent = (x) => FIS_COLS.some(([k]) => (x[k] || '').trim()) || fisVideoUrl(x.video) || (x.imagen && x.imagen.src);
 const fisRows = (b) => b.ejercicios.filter(fisHasContent);
 const endDot = (t) => { t = String(t || '').trim(); return !t || /[.!?:…)]$/.test(t) ? t : t + '.'; };
+
+// Tamaño de la imagen en el documento (cm): como mucho 10 de ancho y 7 de alto
+const fisImgCm = (im) => { const k = Math.min(10 / im.w, 7 / im.h); return [im.w * k, im.h * k]; };
 
 // "3" + "8-10" + "15kg" → "3 series de 8-10 con 15kg"
 function fisPrescription(x) {
@@ -296,6 +345,7 @@ function fisParagraphs(plan) {
       P.push({ t: 'ex', name: endDot(x.nombre || 'Ejercicio'), pres: endDot(fisPrescription(x)), notes: (x.notas || '').trim() });
       const url = fisVideoUrl(x.video);
       if (url) P.push({ t: 'link', url });
+      if (x.imagen && x.imagen.src) P.push({ t: 'img', ...x.imagen });
       const rest = fisRest(x);
       if (rest) P.push({ t: 'rest', text: '-' + endDot(rest) });
     });
@@ -314,6 +364,7 @@ function fisicoHtml(plan) {
     if (p.t === 'head') return `<p class="fd-head"><b>${e(p.text)}</b>${p.min ? ` <span class="fd-min">(${e(p.min)} min)</span>` : ''}</p>`;
     if (p.t === 'ex') return `<p>-${e(p.name)}${p.pres ? ` <u>${e(p.pres)}</u>` : ''}${p.notes ? ' ' + br(p.notes) : ''}</p>`;
     if (p.t === 'link') return `<p><a href="${e(p.url)}" target="_blank" rel="noopener">${e(p.url)}</a></p>`;
+    if (p.t === 'img') { const [w, h] = fisImgCm(p); return `<p class="fd-img"><img src="${p.src}" style="width:${w.toFixed(2)}cm;height:${h.toFixed(2)}cm" alt=""></p>`; }
     return `<p>${br(p.text)}</p>`;
   }).join('')}</div>`;
 }
@@ -324,10 +375,26 @@ function fisicoDocx(plan) {
   const run = (text, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.u ? '<w:u w:val="single"/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr>${
     String(text ?? '').split('\n').map((l, i) => `${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${x(l)}</w:t>`).join('')}</w:r>`;
   const para = (runs, o = {}) => `<w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}${o.after != null ? `<w:spacing w:after="${o.after}"/>` : ''}<w:jc w:val="${o.jc || 'both'}"/></w:pPr>${runs}</w:p>`;
-  const links = []; // enlaces a los vídeos: relaciones rId2, rId3… (rId1 = estilos)
+  const relsList = []; // enlaces a vídeos e imágenes: relaciones rId2, rId3… (rId1 = estilos)
+  const media = [];    // imágenes: word/media/imagenN.jpeg
+  const rel = (type, target, external) => { relsList.push({ type, target, external }); return 'rId' + (relsList.length + 1); };
+  const picture = (p) => {
+    const n = media.length + 1;
+    const bin = atob(p.src.split(',')[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    media.push(new File([bytes], `word/media/imagen${n}.jpeg`, { type: 'image/jpeg' }));
+    const id = rel('image', `media/imagen${n}.jpeg`);
+    const [wcm, hcm] = fisImgCm(p);
+    const cx = Math.round(wcm * 360000), cy = Math.round(hcm * 360000);
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Imagen ${n}"/>` +
+      `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+      `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="imagen${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr>` +
+      `<pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  };
   const link = (url) => {
-    links.push(url);
-    return `<w:hyperlink r:id="rId${links.length + 1}" w:history="1"><w:r><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${x(url)}</w:t></w:r></w:hyperlink>`;
+    return `<w:hyperlink r:id="${rel('hyperlink', url, true)}" w:history="1"><w:r><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${x(url)}</w:t></w:r></w:hyperlink>`;
   };
   const body = fisParagraphs(plan).map((p) => {
     if (p.t === 'title') return para(run(p.text, { b: true, sz: 28 }), { after: 40, jc: 'left' });
@@ -335,22 +402,23 @@ function fisicoDocx(plan) {
     if (p.t === 'head') return para(run(p.text, { b: true }) + (p.min ? run(` (${p.min} min)`, { color: '666666' }) : ''), { keep: true });
     if (p.t === 'ex') return para(run('-' + p.name) + (p.pres ? run(' ') + run(p.pres, { u: true }) : '') + (p.notes ? run(' ' + p.notes) : ''));
     if (p.t === 'link') return para(link(p.url), { jc: 'left' });
+    if (p.t === 'img') return para(picture(p), { jc: 'left' });
     return para(run(p.text));
   }).join('');
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}
 <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   // Estilo por defecto como el de sus documentos: Calibri 11, espaciado 10 pt después, interlineado 1,15
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="200" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
   const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
   const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${links.map((u, i) =>
-    `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${x(u)}" TargetMode="External"/>`).join('')}</Relationships>`;
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${relsList.map((r, i) =>
+    `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${r.type}" Target="${x(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`;
   const f = (name, text) => new File([text], name, { type: 'application/xml' });
-  return makeZip([f('[Content_Types].xml', types), f('_rels/.rels', rels), f('word/document.xml', doc), f('word/styles.xml', styles), f('word/_rels/document.xml.rels', docRels)])
+  return makeZip([f('[Content_Types].xml', types), f('_rels/.rels', rels), f('word/document.xml', doc), f('word/styles.xml', styles), f('word/_rels/document.xml.rels', docRels), ...media])
     .then((blob) => new File([blob], fisFileName(plan, 'docx'), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
 }

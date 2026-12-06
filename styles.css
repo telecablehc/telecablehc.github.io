@@ -791,3 +791,7 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 #printArea .fis-doc .fd-head { break-after: avoid; }
 #printArea .fis-doc .fd-min { color: #666; }
 #printArea .fis-doc a { color: #0563c1; text-decoration: underline; word-break: break-all; text-align: left; }
+.fis-ex-img { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fis-ex-img img { display: block; max-width: 100%; max-height: 180px; border-radius: 8px; background: #fff; flex-basis: 100%; object-fit: contain; object-position: left; }
+.fis-img-add { cursor: pointer; display: inline-flex; align-items: center; }
+#printArea .fis-doc .fd-img { text-align: left; break-inside: avoid; }

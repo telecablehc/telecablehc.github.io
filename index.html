@@ -43,6 +43,11 @@
         <button class="home-btn" data-go="video">
           <span class="home-btn-title">Análisis - Vídeo</span>
         </button>
+        <!-- En pruebas: solo la cuenta de pruebas -->
+        <button class="home-btn solo-pruebas" data-go="fisico">
+          <span class="home-btn-title">Preparación física <small class="test-badge">🧪 Pruebas</small></span>
+          <span class="home-btn-sub">Planes del preparador físico · PDF y Word</span>
+        </button>
         <a class="home-manual" href="manual.html">📖 Manual de uso</a>
       </div>
     </section>
@@ -334,6 +339,19 @@
     <!-- ===== Rivales: lista y ficha de cada uno ===== -->
     <section id="screen-rivales" class="screen" hidden>
       <div id="rivList" class="jug-list"></div>
+    </section>
+    <section id="screen-fisico" class="screen" hidden>
+      <div id="fisList" class="jug-list"></div>
+    </section>
+    <section id="screen-fisicoplan" class="screen" hidden>
+      <div class="jug-bar fis-bar">
+        <button type="button" id="fisPrint" class="ghost">Imprimir / PDF</button>
+        <button type="button" id="fisWord" class="ghost">⬇ Word</button>
+        <span class="spacer"></span>
+        <button type="button" id="fisCopy" class="ghost">Duplicar</button>
+        <button type="button" id="fisDelete" class="ghost danger">Borrar</button>
+      </div>
+      <div id="fisBody" class="fis-body"></div>
     </section>
     <section id="screen-rival" class="screen" hidden>
       <div class="jug-bar"><span class="spacer"></span><button type="button" id="rivPrint" class="ghost">Imprimir / PDF</button></div>
@@ -643,6 +661,7 @@
   <script src="directo.js"></script>
   <script src="jugadoras.js"></script>
   <script src="rivales.js"></script>
+  <script src="fisico.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -295,7 +295,7 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: v
 /* Datos */
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
-.form input, .form select, textarea, .ask-field input {
+.form input, .form select, textarea, .ask-field input, .fis-block input {
   padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--text); width: 100%;
 }
@@ -745,3 +745,27 @@ body.has-fake-fs { overflow: hidden; }
 /* Funciones en pruebas: solo visibles con la cuenta de pruebas */
 body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 .test-badge { font-size: 12px; font-weight: 700; color: #1a1a1a; background: #ffd60a; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+
+/* Preparación física */
+.fis-new { width: 100%; padding: 12px; margin-bottom: 10px; font-weight: 600; }
+.fis-bar { flex-wrap: wrap; }
+.fis-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.fis-head label, .fis-notes, .fis-ex-grid label, .fis-min { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.fis-head .fis-wide { grid-column: 1 / -1; }
+.fis-notes { margin-top: 14px; }
+.fis-notes textarea { min-height: 80px; width: 100%; }
+.fis-block { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 12px; padding: 10px; margin-bottom: 12px; }
+.fis-block-head { display: flex; gap: 6px; align-items: flex-end; margin-bottom: 8px; }
+.fis-block-name { flex: 1; font-weight: 700; font-size: 16px; min-width: 0; }
+.fis-min { width: 64px; }
+.fis-min input { width: 100%; }
+.fis-ex { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; display: grid; gap: 6px; }
+.fis-ex-top { display: flex; gap: 6px; align-items: center; }
+.fis-ex-top input { flex: 1; min-width: 0; font-weight: 600; }
+.fis-ex-n { font-weight: 700; color: var(--brand); min-width: 1.4em; text-align: center; }
+.fis-ex-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+.fis-ex-grid input, .fis-ex-notes { width: 100%; }
+.home-btn .test-badge { font-size: 11px; vertical-align: middle; margin-left: 6px; }
+@media print { #printArea .fis-print td { vertical-align: top; } }
+.fis-block input { background: var(--bg); padding: 8px; }
+.fis-block-name { font-weight: 700 !important; }

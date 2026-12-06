@@ -737,6 +737,8 @@ function render() {
   if (route === 'jugadora') renderPlayerCard();
   if (route === 'rivales') renderRivalsList();
   if (route === 'rival') renderRivalCard();
+  if (route === 'fisico') renderFisicoList();
+  if (route === 'fisicoplan') renderFisicoPlan();
 
   $('btnPlay').textContent = S.running ? '❚❚' : '▶';
   $('btnPlay').classList.toggle('running', S.running);
@@ -1010,7 +1012,7 @@ function toast(msg) {
 // La pantalla va en la dirección (#partidos, #juego…), así el botón
 // «atrás» del móvil funciona.
 
-const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival'];
+const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan'];
 let route = 'inicio';
 const routeStack = [];
 const sectionOf = (mode) => (mode === 'entreno' ? 'entrenos' : 'partidos');
@@ -1023,6 +1025,7 @@ function parentRoute(r) {
   if (r === 'jugadora') return 'jugadoras';
   if (r === 'plan' || r === 'biblioteca') return 'entrenos';
   if (r === 'analisis') return 'video';
+  if (r === 'fisicoplan') return 'fisico';
   return 'inicio';
 }
 
@@ -1047,6 +1050,12 @@ function applyRoute() {
     location.replace('#partidos');
     return;
   }
+  // Preparación física: en pruebas, solo la cuenta de pruebas
+  if ((route === 'fisico' || route === 'fisicoplan') && !fisAllowed()) { location.replace('#inicio'); return; }
+  if (route === 'fisicoplan') {
+    currentFisicoId = arg || '';
+    if (!findFisico(currentFisicoId)) { location.replace('#fisico'); return; }
+  }
   if (route !== 'analisis') pauseAnalysisVideo(); // al salir del análisis, el vídeo se para
   if (route === 'plan') currentPlanId = arg || null;
   if (route === 'analisis') currentVideoId = arg || null;
@@ -1059,7 +1068,7 @@ function applyRoute() {
     currentPlayerNum = +arg;
     if (!PLAYERS.some((p) => p.num === currentPlayerNum)) { location.replace('#jugadoras'); return; }
   }
-  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' ? '/' + arg : '');
+  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' ? '/' + arg : '');
   if (routeStack[routeStack.length - 2] === full) routeStack.pop();
   else if (routeStack[routeStack.length - 1] !== full) routeStack.push(full);
 
@@ -1085,6 +1094,8 @@ function renderHeader() {
     directo: 'En directo',
     jugadoras: 'Jugadoras',
     rivales: 'Rivales',
+    fisico: 'Preparación física',
+    fisicoplan: (findFisico(currentFisicoId) || {}).titulo || 'Plan',
     rival: (() => { const r = allRivals().find((x) => x.id === currentRivalId); return r ? r.name : 'Rival'; })(),
     jugadora: (() => { const p = PLAYERS.find((x) => x.num === currentPlayerNum); return p ? `${p.num} · ${p.name}` : 'Jugadora'; })(),
     analisis: (curVideo() || {}).titulo || 'Análisis',
@@ -2099,6 +2110,7 @@ async function exportBackup() {
     videos: loadVideos(),
     teclados: loadKeyboards(),
     rivales: load(KEY_RIVALES, []),
+    fisico: load(KEY_FISICO, []),
   };
   const name = `telecable-copia-${today()}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
@@ -2164,6 +2176,7 @@ async function importBackup(file) {
   mergeDocs(KEY_VIDEOS, 'video', data.videos);
   mergeDocs(KEY_KEYBOARDS, 'teclado', data.teclados);
   mergeDocs(KEY_RIVALES, 'rival', data.rivales);
+  mergeDocs(KEY_FISICO, 'fisico', data.fisico);
 
   // Partido en curso: solo si en este dispositivo no hay nada empezado
   let session = false;

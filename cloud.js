@@ -29,7 +29,7 @@ const KEY_STASH = 'hoquei.cuenta.';
 // Planes de entreno y biblioteca de ejercicios: tabla "documentos" (id = "tipo:id")
 const KEY_DOCS_DIRTY = 'hoquei.cloud.docsDirty';
 const KEY_DOCS_LASTPULL = 'hoquei.cloud.docsLastPull';
-const DOC_KEYS = { plan: 'hoquei.planes', ejercicio: 'hoquei.ejercicios', video: 'hoquei.videos', teclado: 'hoquei.teclados', rival: 'hoquei.rivales' };
+const DOC_KEYS = { plan: 'hoquei.planes', ejercicio: 'hoquei.ejercicios', video: 'hoquei.videos', teclado: 'hoquei.teclados', rival: 'hoquei.rivales', fisico: 'hoquei.fisico' };
 let docsError = ''; // p. ej. si aún no se ha creado la tabla en Supabase
 
 let sb = null;

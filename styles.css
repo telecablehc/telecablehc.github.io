@@ -769,3 +769,12 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 @media print { #printArea .fis-print td { vertical-align: top; } }
 .fis-block input { background: var(--bg); padding: 8px; }
 .fis-block-name { font-weight: 700 !important; }
+.fis-ex-video { display: flex; gap: 6px; align-items: center; }
+.fis-ex-video input { flex: 1; min-width: 0; }
+.fis-ex-video input.bad { border-color: var(--warn); }
+.fis-vid-ico { font-size: 18px; }
+.fis-video-dlg { width: min(900px, calc(100vw - 16px)); }
+.fis-video-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
+.fis-video-box.tall { aspect-ratio: auto; height: min(75vh, 760px); background: #fff; }
+.fis-video-box iframe, .fis-video-box video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.btn-link { display: inline-flex; align-items: center; padding: 10px 14px; border-radius: 10px; text-decoration: none; color: var(--text); border: 1px solid var(--line); }

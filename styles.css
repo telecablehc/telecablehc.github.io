@@ -810,3 +810,11 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 .fis-lib-pick { max-height: 55vh; overflow-y: auto; }
 .fis-block-btns { margin-top: 4px; }
 .fis-lib-ex { border-left-color: var(--line); }
+.fis-lib-top { margin-bottom: 4px; }
+.fis-lib-top .fis-new { flex: 1 1 200px; margin-bottom: 0; }
+.fis-import { flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; }
+.fis-imp-row { display: flex; gap: 10px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 6px; cursor: pointer; }
+.fis-imp-row input { width: 20px; height: 20px; margin-top: 12px; flex: none; }
+.fis-imp-row img { width: 64px; height: 48px; object-fit: contain; background: #fff; border-radius: 6px; flex: none; }
+.fis-imp-row.dup { opacity: .7; }
+.fis-imp-notes { font-size: 12px; }

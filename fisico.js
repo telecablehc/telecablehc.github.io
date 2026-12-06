@@ -524,9 +524,18 @@ function renderFisicoLib() {
         saveFisLib(ex);
         go('fisicoej/' + ex.id);
       };
+      // importar los ejercicios de un Word
+      const imp = document.createElement('label');
+      imp.className = 'ghost fis-import';
+      imp.innerHTML = '📄 Importar desde Word<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>';
+      const fin = imp.querySelector('input');
+      fin.onchange = () => { const f = fin.files[0]; fin.value = ''; if (f) fisImportWord(f); };
+      const top = document.createElement('div');
+      top.className = 'row-btns fis-lib-top';
+      top.append(add, imp);
       const res = document.createElement('div');
       res.id = 'fisLibItems';
-      box.replaceChildren(add, fisFilterBar(fisLibFilter, draw), res);
+      box.replaceChildren(top, fisFilterBar(fisLibFilter, draw), res);
     }
     $('fisLibItems').replaceChildren(...(items.length ? items : [empty]));
   };
@@ -663,5 +672,153 @@ function openFisLibPicker(plan, block) {
   draw(true);
   $('fisLibPickDone').onclick = () => dlg.close();
   dlg.onclose = () => renderFisicoPlan(true);
+  dlg.showModal();
+}
+
+// =============================================================
+// Importar ejercicios desde un Word (.docx) con el formato de sus documentos:
+//   Negrita = bloque (→ categoría) · «-Ejercicio. explicación. <u>3 series de 8 con 15kg</u>»
+//   «-Descansa 1 min» → descanso del ejercicio anterior · enlace → vídeo · imagen → imagen
+// Todo se lee en el propio dispositivo (no se envía a ningún sitio).
+// =============================================================
+
+// Lee un .docx (zip) → { nombreDeArchivo: Uint8Array }
+async function fisUnzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('El archivo no es un Word (.docx) válido.');
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const files = {};
+  const dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (!/^word\/(document\.xml|_rels\/document\.xml\.rels|media\/)/.test(name)) continue;
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+    const data = u8.subarray(start, start + csize);
+    if (method === 0) files[name] = data;
+    else if (method === 8) files[name] = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  return files;
+}
+
+// Prescripción "3 series de 8 por lado con una mancuerna de 10kg" → { series, reps, carga } (o null)
+function fisParsePrescription(t) {
+  t = String(t || '').replace(/^[\s.,;:]+|[\s.]+$/g, '');
+  const m = t.match(/^(\d+)\s*series?(?:\s+de\s+(.+?))?(?:\s+con\s+(.+))?$/i);
+  if (!m || (m[2] && (m[2].length > 30 || /[,;]/.test(m[2]))) || (m[3] && m[3].length > 40)) return null;
+  let reps = (m[2] || '').trim(), carga = (m[3] || '').trim();
+  // "con cada pierna" no es una carga: va con las repeticiones
+  if (carga && !/\d|kg|%|rm|mancuerna|barra|bal[oó]n|goma|banda|peso|disco|kettlebell|lastre/i.test(carga)) { reps = reps ? `${reps} con ${carga}` : carga; carga = ''; }
+  return { series: m[1], reps, carga };
+}
+
+async function fisParseDocx(file) {
+  if (!/\.docx$/i.test(file.name)) throw new Error('Elige un archivo de Word .docx (los .doc antiguos: ábrelos en Word y «Guardar como» .docx).');
+  if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede leer archivos de Word. Actualízalo o usa Chrome.');
+  const files = await fisUnzip(await file.arrayBuffer());
+  const xml = files['word/document.xml'];
+  if (!xml) throw new Error('No se encuentra el texto del documento.');
+  const dec = new TextDecoder();
+  const doc = new DOMParser().parseFromString(dec.decode(xml), 'application/xml');
+  const relsDoc = files['word/_rels/document.xml.rels'] ? new DOMParser().parseFromString(dec.decode(files['word/_rels/document.xml.rels']), 'application/xml') : null;
+  const rels = {};
+  if (relsDoc) [...relsDoc.getElementsByTagName('Relationship')].forEach((r) => (rels[r.getAttribute('Id')] = r.getAttribute('Target')));
+  const on = (el, tag) => { const x = el && el.getElementsByTagName(tag)[0]; if (!x) return false; const v = x.getAttribute('w:val'); return v !== '0' && v !== 'false' && v !== 'none'; };
+
+  const out = [];
+  let cat = '', last = null;
+  for (const p of doc.getElementsByTagName('w:p')) {
+    const runs = [...p.getElementsByTagName('w:r')];
+    const segs = runs.map((r) => ({
+      text: [...r.childNodes].map((c) => (c.nodeName === 'w:t' ? c.textContent : c.nodeName === 'w:tab' ? ' ' : c.nodeName === 'w:br' ? '\n' : '')).join(''),
+      b: on(r.getElementsByTagName('w:rPr')[0], 'w:b'), u: on(r.getElementsByTagName('w:rPr')[0], 'w:u'),
+    }));
+    const text = segs.map((s) => s.text).join('').replace(/[ \u00a0]+/g, ' ').trim();
+    const blips = [...p.getElementsByTagName('a:blip')].map((b) => b.getAttribute('r:embed')).filter(Boolean);
+    for (const id of blips) {
+      const target = rels[id];
+      const data = target && files['word/' + target.replace(/^\.?\//, '')];
+      if (data && last && !last.img) last.img = { data, ext: (target.split('.').pop() || 'jpeg').toLowerCase() };
+    }
+    if (!text) continue;
+    const links = [...p.getElementsByTagName('w:hyperlink')].map((h) => rels[h.getAttribute('r:id')]).filter(Boolean);
+    if (/^https?:\/\//i.test(text) || (links.length && text.replace(/\s/g, '').length <= (links[0] || '').length + 5)) {
+      const url = /^https?:\/\//i.test(text) ? text.split(/\s/)[0] : links[0];
+      if (last) { if (!last.video) last.video = url; else last.notas = (last.notas ? last.notas + '\n' : '') + 'Otro vídeo: ' + url; }
+      continue;
+    }
+    const txtSegs = segs.filter((s) => s.text.trim());
+    if (txtSegs.length && txtSegs.every((s) => s.b) && !/^[-–•]/.test(text)) { cat = text.replace(/:$/, ''); last = null; continue; }
+    if (/^[-–•]/.test(text)) {
+      const body = text.replace(/^[-–•]\s*/, '');
+      if (/^descans/i.test(body)) { if (last) last.descanso = body.replace(/^descansa\s+/i, '').replace(/\.$/, ''); continue; }
+      const m = body.match(/^(.+?)(?:\.\s+|\.$|$)([\s\S]*)$/);
+      const nombre = m[1].trim();
+      let rest = (m[2] || '').trim();
+      const under = segs.filter((s) => s.u).map((s) => s.text).join('').trim();
+      let pres = fisParsePrescription(under);
+      if (pres) rest = rest.replace(under.replace(/^[\s.]+/, ''), '').trim();
+      else if (!under) {
+        const first = rest.match(/^([^.]+)\.?\s*([\s\S]*)$/);
+        if (first && (pres = fisParsePrescription(first[1]))) rest = first[2].trim();
+      }
+      rest = rest.replace(/^[\s.,;:]+/, '').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').replace(/\.{2,}/g, '.').trim();
+      last = { nombre, categoria: (() => { const c = fisCatForBlock(cat); return c === 'todas' ? cat : c; })(), series: '', reps: '', carga: '', ...(pres || {}), descanso: '', notas: rest, video: '', img: null };
+      out.push(last);
+    } else if (last) {
+      last.notas = (last.notas ? last.notas + ' ' : '') + text; // texto suelto: sigue la explicación anterior
+    }
+  }
+  // imágenes → mismo formato que las demás (reducidas)
+  for (const x of out) {
+    if (x.img) {
+      const type = x.img.ext === 'png' ? 'image/png' : x.img.ext === 'gif' ? 'image/gif' : 'image/jpeg';
+      try { x.imagen = await fisImageFromFile(new File([x.img.data], 'imagen.' + x.img.ext, { type })); } catch { x.imagen = null; }
+    } else x.imagen = null;
+    delete x.img;
+  }
+  return out;
+}
+
+async function fisImportWord(file) {
+  let list;
+  try { list = await fisParseDocx(file); } catch (err) { alert(err.message || 'No se ha podido leer el Word.'); return; }
+  if (!list.length) { alert('No se han encontrado ejercicios. El formato esperado: el nombre del bloque en negrita y cada ejercicio en una línea que empieza por «-».'); return; }
+  const lib = loadFisLib();
+  const exists = (x) => lib.some((l) => fisNorm(l.nombre).trim() === fisNorm(x.nombre).trim());
+  const dlg = $('dlgFisImport');
+  const e = escapeHtml;
+  $('fisImportTitle').textContent = `${list.length} ejercicio${list.length === 1 ? '' : 's'} en «${file.name}»`;
+  $('fisImportList').innerHTML = list.map((x, i) => {
+    const dup = exists(x);
+    const pres = fisPrescription(x);
+    return `<label class="fis-imp-row${dup ? ' dup' : ''}"><input type="checkbox" data-i="${i}"${dup ? '' : ' checked'}>
+      ${x.imagen ? `<img src="${x.imagen.src}" alt="">` : '<span class="fis-lib-noimg">🏋️</span>'}
+      <span class="fis-lib-main"><b>${e(x.nombre)}</b><small>${[x.categoria, pres, x.descanso ? 'descanso ' + x.descanso : '', x.video ? '🎬 vídeo' : '', dup ? '⚠ ya está en el libro' : ''].filter(Boolean).map(e).join(' · ')}</small>
+      ${x.notas ? `<small class="fis-imp-notes">${e(x.notas.length > 140 ? x.notas.slice(0, 140) + '…' : x.notas)}</small>` : ''}</span></label>`;
+  }).join('');
+  const count = () => { const n = dlg.querySelectorAll('#fisImportList input:checked').length; $('fisImportOk').textContent = `Importar (${n})`; $('fisImportOk').disabled = !n; };
+  dlg.querySelectorAll('#fisImportList input').forEach((c) => (c.onchange = count));
+  count();
+  $('fisImportCancel').onclick = () => dlg.close();
+  $('fisImportOk').onclick = () => {
+    const chosen = [...dlg.querySelectorAll('#fisImportList input:checked')].map((c) => list[+c.dataset.i]);
+    let n = 0;
+    for (const x of chosen) {
+      const item = { id: uid(), creado: new Date().toISOString(), ...x };
+      saveFisLib(item);
+      if (!fisStored(item, KEY_FISICO_LIB)) { remove(KEY_FISICO_LIB, 'fisicoej', item.id); alert(FIS_NO_SPACE + `\n\nSe han importado ${n} de ${chosen.length}.`); break; }
+      n++;
+    }
+    dlg.close();
+    if (n) toast(`${n} ejercicio${n === 1 ? '' : 's'} añadido${n === 1 ? '' : 's'} al libro`);
+    renderFisicoLib();
+  };
   dlg.showModal();
 }

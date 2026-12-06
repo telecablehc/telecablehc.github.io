@@ -741,3 +741,7 @@ body.has-fake-fs { overflow: hidden; }
 .riv-roster-edit textarea { width: 100%; min-height: 200px; font-family: inherit; }
 .riv-roster-btns { margin: 6px 0 4px; }
 #totals td a, .jug-body td a { color: var(--brand); font-weight: 600; }
+
+/* Funciones en pruebas: solo visibles con la cuenta de pruebas */
+body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
+.test-badge { font-size: 12px; font-weight: 700; color: #1a1a1a; background: #ffd60a; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }

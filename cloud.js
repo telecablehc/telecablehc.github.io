@@ -43,7 +43,15 @@ let cloudStatus = { state: 'off', last: null, msg: '' }; // off | ok | syncing |
 const onlyMatches = () => ((cloudUser || load(KEY_ACCOUNT, null) || {}).acceso === 'partidos');
 function applyAccess() {
   document.body.classList.toggle('solo-partidos', onlyMatches());
+  document.body.classList.toggle('modo-pruebas', isTester());
 }
+
+// Funciones en pruebas: solo las ve la cuenta de pruebas (datos ficticios).
+// En el código: isTester() para la lógica, o la clase "solo-pruebas" en el HTML
+// (esos elementos quedan ocultos para el resto de cuentas).
+// Para pasar una función a todo el equipo basta con quitarle esa condición.
+const TESTER_EMAILS = ['testes.telecable@gmail.com'];
+const isTester = () => TESTER_EMAILS.includes(String((cloudUser || load(KEY_ACCOUNT, null) || {}).email || '').toLowerCase());
 
 const cloudEnabled = () => !!(CLOUD.url && CLOUD.key && window.supabase);
 const isNetworkError = (err) => !navigator.onLine || (err && /fetch|network|Retryable/i.test(`${err.name} ${err.message}`));
@@ -432,7 +440,8 @@ async function cloudLogout() {
 
 async function cloudInit() {
   updateCloudUI();
-  if (onlyMatches()) { applyAccess(); applyRoute(); }
+  applyAccess();
+  if (onlyMatches()) applyRoute();
   if (!cloudEnabled()) return;
 
   sb = window.supabase.createClient(CLOUD.url, CLOUD.key, {

@@ -795,3 +795,18 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 .fis-ex-img img { display: block; max-width: 100%; max-height: 180px; border-radius: 8px; background: #fff; flex-basis: 100%; object-fit: contain; object-position: left; }
 .fis-img-add { cursor: pointer; display: inline-flex; align-items: center; }
 #printArea .fis-doc .fd-img { text-align: left; break-inside: avoid; }
+/* Libro de ejercicios (preparación física) */
+.fis-lib-btn { margin-bottom: 10px; }
+.fis-lib-filter { display: grid; gap: 8px; margin: 4px 0 10px; }
+.fis-lib-filter input[type="search"] { padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); width: 100%; }
+.fis-lib-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fis-lib-row { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 6px; color: var(--text); }
+.fis-lib-row img, .fis-lib-noimg { width: 64px; height: 48px; object-fit: contain; background: #fff; border-radius: 6px; flex: none; }
+.fis-lib-noimg { display: flex; align-items: center; justify-content: center; font-size: 22px; background: var(--bg); }
+.fis-lib-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fis-lib-main small { color: var(--muted); }
+.fis-lib-row.added { border-color: var(--brand); }
+.fis-lib-dlg { width: min(640px, calc(100vw - 16px)); }
+.fis-lib-pick { max-height: 55vh; overflow-y: auto; }
+.fis-block-btns { margin-top: 4px; }
+.fis-lib-ex { border-left-color: var(--line); }

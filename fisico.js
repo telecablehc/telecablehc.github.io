@@ -41,7 +41,8 @@ async function fisImageFromFile(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 // ¿Se ha guardado de verdad? (el almacenamiento del navegador puede estar lleno)
-const fisStored = (plan) => { try { return (localStorage.getItem(KEY_FISICO) || '').includes(plan.id) && JSON.parse(localStorage.getItem(KEY_FISICO)).some((p) => JSON.stringify(p) === JSON.stringify(plan)); } catch { return false; } };
+const fisStored = (plan, key = KEY_FISICO) => { try { return (localStorage.getItem(key) || '').includes(plan.id) && JSON.parse(localStorage.getItem(key)).some((p) => JSON.stringify(p) === JSON.stringify(plan)); } catch { return false; } };
+const FIS_NO_SPACE = 'No queda espacio en este dispositivo para más imágenes. Quita alguna imagen de otros planes o del libro (o usa imágenes más pequeñas) e inténtalo otra vez.';
 
 // ---------- Vídeo de cada ejercicio (enlace: YouTube, Instagram, Google Drive, Vimeo, un .mp4…) ----------
 
@@ -114,6 +115,11 @@ function newFisico() {
 
 function renderFisicoList() {
   const plans = loadFisico().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || '').localeCompare(a.creado || ''));
+  const lib = document.createElement('button');
+  lib.className = 'jug-card fis-lib-btn';
+  const nLib = loadFisLib().length;
+  lib.innerHTML = `<span class="jug-main"><b>📚 Libro de ejercicios</b><small>${nLib ? nLib + ' ejercicio' + (nLib === 1 ? '' : 's') : 'Guarda aquí los ejercicios para añadirlos a los planes con un toque'}</small></span><span class="jug-go">›</span>`;
+  lib.onclick = () => go('fisicolib');
   const add = document.createElement('button');
   add.className = 'primary fis-new';
   add.textContent = '+ Nuevo plan';
@@ -132,7 +138,7 @@ function renderFisicoList() {
   const hint = document.createElement('p');
   hint.className = 'hint';
   hint.textContent = plans.length ? '' : 'Aún no hay planes. Crea el primero con «+ Nuevo plan».';
-  $('fisList').replaceChildren(add, ...items, ...(plans.length ? [] : [hint]));
+  $('fisList').replaceChildren(lib, add, ...items, ...(plans.length ? [] : [hint]));
 }
 
 // ---------- Editor ----------
@@ -189,7 +195,10 @@ function renderFisicoPlan(force = false) {
       </div>
       <input class="fis-block-note" value="${e(b.nota || '')}" placeholder="Indicación del bloque (opcional), p. ej.: Lo hacéis tipo circuito">
       <div class="fis-exs"></div>
-      <button class="ghost small fis-add-ex">+ Ejercicio</button>`;
+      <div class="row-btns fis-block-btns">
+        <button class="primary small-btn fis-from-lib">📚 Del libro</button>
+        <button class="ghost small fis-add-ex">+ Ejercicio nuevo</button>
+      </div>`;
     const nm = sec.querySelector('.fis-block-name');
     nm.oninput = () => { b.nombre = nm.value; fisSaveSoon(plan); };
     const bn = sec.querySelector('.fis-block-note');
@@ -203,6 +212,7 @@ function renderFisicoPlan(force = false) {
       if (b.ejercicios.some((x) => x.nombre.trim()) && !confirm(`¿Borrar el bloque «${b.nombre || 'sin nombre'}» y sus ejercicios?`)) return;
       plan.bloques.splice(bi, 1); redraw();
     };
+    sec.querySelector('.fis-from-lib').onclick = () => { fisSaveNow(plan); openFisLibPicker(plan, b); };
     sec.querySelector('.fis-add-ex').onclick = () => {
       b.ejercicios.push(fisExercise()); redraw();
       const ins = $('fisBlocks').children[bi].querySelectorAll('.fis-ex [data-x="nombre"]');
@@ -215,6 +225,7 @@ function renderFisicoPlan(force = false) {
         <div class="fis-ex-top">
           <span class="fis-ex-n">${xi + 1}</span>
           <input data-x="nombre" placeholder="Ejercicio" value="${e(x.nombre)}">
+          <button class="ghost small" data-act="lib" title="Guardar en el libro de ejercicios">📚</button>
           <button class="ghost small" data-act="up" title="Subir">↑</button>
           <button class="ghost small" data-act="down" title="Bajar">↓</button>
           <button class="ghost small danger" data-act="del" title="Borrar ejercicio">✕</button>
@@ -253,7 +264,7 @@ function renderFisicoPlan(force = false) {
         if (!fisStored(plan)) {
           x.imagen = before;
           fisSaveNow(plan);
-          alert('No queda espacio en este dispositivo para más imágenes. Quita alguna imagen de otros planes (o usa imágenes más pequeñas) e inténtalo otra vez.');
+          alert(FIS_NO_SPACE);
         }
         renderFisicoPlan(true);
       };
@@ -270,6 +281,7 @@ function renderFisicoPlan(force = false) {
         el.oninput = () => { x[el.dataset.x] = el.value; fisSaveSoon(plan); showPrev(); };
         el.onblur = () => { if (fisSaveTimer) fisSaveNow(plan); };
       });
+      card.querySelector('[data-act="lib"]').onclick = () => { fisSaveNow(plan); fisSaveToLibrary(x, b.nombre); };
       card.querySelector('[data-act="up"]').onclick = () => move(b.ejercicios, xi, -1);
       card.querySelector('[data-act="down"]').onclick = () => move(b.ejercicios, xi, 1);
       card.querySelector('[data-act="del"]').onclick = () => {
@@ -421,4 +433,235 @@ function fisicoDocx(plan) {
   const f = (name, text) => new File([text], name, { type: 'application/xml' });
   return makeZip([f('[Content_Types].xml', types), f('_rels/.rels', rels), f('word/document.xml', doc), f('word/styles.xml', styles), f('word/_rels/document.xml.rels', docRels), ...media])
     .then((blob) => new File([blob], fisFileName(plan, 'docx'), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+}
+
+// =============================================================
+// Libro de ejercicios (preparación física)
+// - #fisicolib: todos los ejercicios, por categoría, con buscador.
+// - #fisicoej/<id>: la ficha del ejercicio (series, repeticiones, carga, descanso, explicación, imagen y vídeo).
+// - En el plan, «📚 Del libro» en cada bloque: un toque y el ejercicio se añade con todo.
+//   El ejercicio se copia en el plan: cambiarlo allí no cambia el libro (y al revés).
+// - «📚» en un ejercicio del plan lo guarda en el libro.
+// Se guarda como documento «fisicoej» (se sincroniza como los planes).
+// =============================================================
+
+const KEY_FISICO_LIB = 'hoquei.fisicoEjercicios';
+const FIS_CATS = ['Movilidad', 'Activación', 'Potencia', 'Fuerza', 'Core', 'Prevención', 'Recuperación'];
+let currentFisLibId = null;
+let fisLibFilter = { q: '', cat: 'todas' };
+const loadFisLib = () => load(KEY_FISICO_LIB, []);
+const findFisLib = (id) => loadFisLib().find((x) => x.id === id) || null;
+const saveFisLib = (ex) => upsert(KEY_FISICO_LIB, 'fisicoej', ex);
+const fisCats = () => [...new Set([...FIS_CATS, ...loadFisLib().map((x) => (x.categoria || '').trim()).filter(Boolean)])];
+const fisNorm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const FIS_EX_KEYS = ['nombre', 'series', 'reps', 'carga', 'descanso', 'notas', 'video', 'imagen'];
+const fisCopyFields = (from, to) => { FIS_EX_KEYS.forEach((k) => (to[k] = k === 'imagen' ? (from.imagen ? { ...from.imagen } : null) : from[k] || '')); return to; };
+
+// Categoría que corresponde a un bloque ("Bloque 1 de fuerza" → "Fuerza")
+const fisCatForBlock = (name) => fisCats().find((c) => fisNorm(name).includes(fisNorm(c))) || 'todas';
+
+// si la categoría elegida no tiene ejercicios, se ven todos
+function fisFixCat(f) {
+  if (f.cat !== 'todas' && !loadFisLib().some((x) => fisNorm(x.categoria) === fisNorm(f.cat))) f.cat = 'todas';
+}
+
+function fisLibMatches(x, f) {
+  if (f.cat !== 'todas' && fisNorm(x.categoria) !== fisNorm(f.cat)) return false;
+  const q = fisNorm(f.q).trim();
+  return !q || fisNorm([x.nombre, x.categoria, x.notas].join(' ')).includes(q);
+}
+const fisLibSorted = (list) => [...list].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'));
+
+// Fila de un ejercicio (lista del libro y selector del plan)
+function fisLibRow(x) {
+  const e = escapeHtml;
+  const pres = fisPrescription(x);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'fis-lib-row';
+  b.innerHTML = `${x.imagen ? `<img src="${x.imagen.src}" alt="">` : '<span class="fis-lib-noimg">🏋️</span>'}
+    <span class="fis-lib-main"><b>${e(x.nombre || 'Sin nombre')}</b>
+      <small>${[x.categoria, pres, fisVideoUrl(x.video) ? '🎬 vídeo' : ''].filter(Boolean).map(e).join(' · ')}</small></span>`;
+  return b;
+}
+
+function fisFilterBar(f, onChange) {
+  const bar = document.createElement('div');
+  bar.className = 'fis-lib-filter';
+  const q = Object.assign(document.createElement('input'), { type: 'search', placeholder: '🔍 Buscar ejercicio', value: f.q });
+  q.oninput = () => { f.q = q.value; onChange(false); };
+  const chips = document.createElement('div');
+  chips.className = 'chips fis-lib-chips';
+  const lib = loadFisLib();
+  const cats = fisCats().filter((c) => lib.some((x) => fisNorm(x.categoria) === fisNorm(c)));
+  [['todas', `Todas (${lib.length})`], ...cats.map((c) => [c, `${c} (${lib.filter((x) => fisNorm(x.categoria) === fisNorm(c)).length})`])].forEach(([v, t]) => {
+    const c = Object.assign(document.createElement('button'), { type: 'button', className: 'chip-btn' + (fisNorm(f.cat) === fisNorm(v) ? ' active' : ''), textContent: t });
+    c.onclick = () => { f.cat = v; onChange(true); };
+    chips.append(c);
+  });
+  bar.append(q, chips);
+  return bar;
+}
+
+// ---------- Lista del libro ----------
+
+function renderFisicoLib() {
+  const box = $('fisLibList');
+  const a = document.activeElement;
+  const keepSearch = box.contains(a) && a.type === 'search';
+  const draw = (full) => {
+    fisFixCat(fisLibFilter);
+    const list = fisLibSorted(loadFisLib().filter((x) => fisLibMatches(x, fisLibFilter)));
+    const items = list.map((x) => { const r = fisLibRow(x); r.onclick = () => go('fisicoej/' + x.id); return r; });
+    const empty = document.createElement('p');
+    empty.className = 'hint';
+    empty.textContent = loadFisLib().length ? 'Ningún ejercicio con ese filtro.' : 'El libro está vacío. Crea ejercicios con «+ Nuevo ejercicio» o guárdalos desde un plan con el botón 📚 de cada ejercicio.';
+    if (full) {
+      const add = Object.assign(document.createElement('button'), { className: 'primary fis-new', textContent: '+ Nuevo ejercicio' });
+      add.onclick = () => {
+        const ex = fisCopyFields({}, { id: uid(), categoria: fisLibFilter.cat !== 'todas' ? fisLibFilter.cat : '', creado: new Date().toISOString() });
+        ex.nombre = '';
+        saveFisLib(ex);
+        go('fisicoej/' + ex.id);
+      };
+      const res = document.createElement('div');
+      res.id = 'fisLibItems';
+      box.replaceChildren(add, fisFilterBar(fisLibFilter, draw), res);
+    }
+    $('fisLibItems').replaceChildren(...(items.length ? items : [empty]));
+  };
+  if (keepSearch) draw(false); else draw(true);
+}
+
+// ---------- Ficha de un ejercicio del libro ----------
+
+let fisLibTimer = null;
+function renderFisicoLibEx(force = false) {
+  const box = $('fisLibBody');
+  const x = findFisLib(currentFisLibId);
+  if (!x) { box.innerHTML = '<p class="hint">No se encuentra este ejercicio.</p>'; return; }
+  const a = document.activeElement;
+  if (!force && box.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
+  const e = escapeHtml;
+  const saveNow = () => { clearTimeout(fisLibTimer); fisLibTimer = null; saveFisLib(x); };
+  box.innerHTML = `
+    <div class="fis-head form">
+      <label class="fis-wide">Nombre del ejercicio<input data-x="nombre" value="${e(x.nombre || '')}" placeholder="p. ej. Peso muerto unilateral"></label>
+      <label class="fis-wide">Categoría<input data-x="categoria" list="fisCatList" value="${e(x.categoria || '')}" placeholder="Fuerza, Core, Potencia…"></label>
+      <datalist id="fisCatList">${fisCats().map((c) => `<option value="${e(c)}">`).join('')}</datalist>
+    </div>
+    <p class="hint">Valores por defecto (al añadirlo a un plan se pueden cambiar):</p>
+    <div class="fis-block fis-lib-ex">
+      <div class="fis-ex-grid">${FIS_COLS.slice(1, 5).map(([k, l]) => `<label>${l}<input data-x="${k}" value="${e(x[k] || '')}" placeholder="${FIS_HINTS[k]}"></label>`).join('')}</div>
+      <textarea data-x="notas" class="fis-ex-notes" rows="4" placeholder="Explicación: cómo se hace, técnica, variantes…">${e(x.notas || '')}</textarea>
+      <div class="fis-ex-preview"></div>
+      <div class="fis-ex-img">
+        ${x.imagen ? `<img src="${x.imagen.src}" alt="Imagen del ejercicio">` : ''}
+        <label class="ghost small fis-img-add">🖼 ${x.imagen ? 'Cambiar imagen' : 'Añadir imagen'}<input type="file" accept="image/*" hidden></label>
+        ${x.imagen ? '<button class="ghost small danger fis-img-del" type="button">Quitar imagen</button>' : ''}
+      </div>
+      <div class="fis-ex-video">
+        <span class="fis-vid-ico" aria-hidden="true">🎬</span>
+        <input data-x="video" type="url" inputmode="url" placeholder="Vídeo: pega el enlace (YouTube, Instagram, Drive…)" value="${e(x.video || '')}">
+        <button class="primary small-btn fis-vid-see" type="button">▶ Ver</button>
+      </div>
+    </div>
+    <p class="hint">Se guarda solo mientras escribes. Cambiarlo aquí no cambia los planes que ya lo usan.</p>`;
+  const prev = box.querySelector('.fis-ex-preview');
+  const showPrev = () => { const p = fisPrescription(x); prev.innerHTML = x.nombre || p ? `<span>En el documento:</span> -${e(endDot(x.nombre || 'Ejercicio'))}${p ? ` <u>${e(endDot(p))}</u>` : ''}` : ''; };
+  showPrev();
+  const see = box.querySelector('.fis-vid-see'), vin = box.querySelector('[data-x="video"]');
+  const syncSee = () => { see.hidden = !fisVideoUrl(vin.value); vin.classList.toggle('bad', !!vin.value.trim() && !fisVideoUrl(vin.value)); };
+  syncSee();
+  see.onclick = () => openFisVideo(x);
+  box.querySelectorAll('[data-x]').forEach((el) => {
+    el.oninput = () => {
+      x[el.dataset.x] = el.value;
+      clearTimeout(fisLibTimer); fisLibTimer = setTimeout(saveNow, 600);
+      showPrev(); syncSee();
+      if (el.dataset.x === 'nombre') $('screenTitle').textContent = el.value || 'Ejercicio';
+    };
+    el.onblur = () => { if (fisLibTimer) saveNow(); };
+  });
+  const fileIn = box.querySelector('.fis-img-add input');
+  fileIn.onchange = async () => {
+    const file = fileIn.files[0];
+    fileIn.value = '';
+    if (!file) return;
+    let im;
+    try { im = await fisImageFromFile(file); } catch (err) { alert(err.message || 'No se puede leer la imagen.'); return; }
+    const before = x.imagen;
+    x.imagen = im; saveNow();
+    if (!fisStored(x, KEY_FISICO_LIB)) { x.imagen = before; saveNow(); alert(FIS_NO_SPACE); }
+    renderFisicoLibEx(true);
+  };
+  const del = box.querySelector('.fis-img-del');
+  if (del) del.onclick = () => { if (!confirm('¿Quitar la imagen?')) return; x.imagen = null; saveNow(); renderFisicoLibEx(true); };
+  $('fisLibDelete').onclick = () => {
+    if (!confirm(`¿Borrar «${x.nombre || 'este ejercicio'}» del libro? Los planes que ya lo tienen no cambian.`)) return;
+    clearTimeout(fisLibTimer); fisLibTimer = null;
+    remove(KEY_FISICO_LIB, 'fisicoej', x.id);
+    location.replace('#fisicolib');
+  };
+}
+
+// ---------- Del plan al libro ----------
+
+function fisSaveToLibrary(x, blockName) {
+  if (!(x.nombre || '').trim()) { alert('Ponle nombre al ejercicio antes de guardarlo en el libro.'); return; }
+  const lib = loadFisLib();
+  const same = lib.find((l) => l.id === x.libId) || lib.find((l) => fisNorm(l.nombre).trim() === fisNorm(x.nombre).trim());
+  let item;
+  if (same) {
+    if (!confirm(`«${same.nombre}» ya está en el libro. ¿Actualizarlo con los datos de este ejercicio?`)) return;
+    item = fisCopyFields(x, same);
+  } else {
+    const cat = fisCatForBlock(blockName);
+    item = fisCopyFields(x, { id: uid(), categoria: cat === 'todas' ? '' : cat, creado: new Date().toISOString() });
+  }
+  saveFisLib(item);
+  if (!fisStored(item, KEY_FISICO_LIB)) { alert(FIS_NO_SPACE); return; }
+  x.libId = item.id;
+  const plan = findFisico(currentFisicoId);
+  if (plan) { const ex = plan.bloques.flatMap((bl) => bl.ejercicios).find((y) => y.id === x.id); if (ex) { ex.libId = item.id; saveFisico(plan); } }
+  toast(same ? 'Ejercicio actualizado en el libro' : 'Guardado en el libro de ejercicios');
+}
+
+// ---------- Del libro al plan (selector) ----------
+
+function openFisLibPicker(plan, block) {
+  const dlg = $('dlgFisLib');
+  const f = { q: '', cat: fisCatForBlock(block.nombre) };
+  let added = 0;
+  $('fisLibPickTitle').textContent = `Añadir a «${block.nombre || 'Bloque'}»`;
+  const draw = (full) => {
+    fisFixCat(f);
+    const lib = loadFisLib();
+    const list = fisLibSorted(lib.filter((x) => fisLibMatches(x, f)));
+    if (full) $('fisLibPickFilter').replaceChildren(fisFilterBar(f, draw));
+    const inPlan = new Set(block.ejercicios.map((x) => x.libId).filter(Boolean));
+    $('fisLibPickList').replaceChildren(...(list.length ? list.map((x) => {
+      const r = fisLibRow(x);
+      if (inPlan.has(x.id)) { r.classList.add('added'); r.querySelector('small').textContent += ' · ✓ ya en este bloque'; }
+      r.onclick = () => {
+        const ex = fisCopyFields(x, { id: uid(), libId: x.id });
+        // si el bloque solo tiene un ejercicio vacío, se sustituye
+        const blank = block.ejercicios.length === 1 && !fisHasContent(block.ejercicios[0]);
+        if (blank) block.ejercicios = [ex]; else block.ejercicios.push(ex);
+        fisSaveNow(plan);
+        if (!fisStored(plan)) { block.ejercicios = block.ejercicios.filter((y) => y !== ex); fisSaveNow(plan); alert(FIS_NO_SPACE); return; }
+        added++;
+        $('fisLibPickCount').textContent = `${added} añadido${added === 1 ? '' : 's'}`;
+        toast(`«${x.nombre}» añadido`);
+        draw(false);
+      };
+      return r;
+    }) : [Object.assign(document.createElement('p'), { className: 'hint',
+      textContent: lib.length ? 'Ningún ejercicio con ese filtro.' : 'El libro está vacío. Ve a Preparación física → 📚 Libro de ejercicios para crear ejercicios, o guárdalos desde un plan con el botón 📚.' })]));
+  };
+  $('fisLibPickCount').textContent = '';
+  draw(true);
+  $('fisLibPickDone').onclick = () => dlg.close();
+  dlg.onclose = () => renderFisicoPlan(true);
+  dlg.showModal();
 }

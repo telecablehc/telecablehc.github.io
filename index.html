@@ -353,6 +353,13 @@
       </div>
       <div id="fisBody" class="fis-body"></div>
     </section>
+    <section id="screen-fisicolib" class="screen" hidden>
+      <div id="fisLibList" class="jug-list"></div>
+    </section>
+    <section id="screen-fisicoej" class="screen" hidden>
+      <div class="jug-bar"><span class="spacer"></span><button type="button" id="fisLibDelete" class="ghost danger">Borrar del libro</button></div>
+      <div id="fisLibBody" class="fis-body"></div>
+    </section>
     <section id="screen-rival" class="screen" hidden>
       <div class="jug-bar"><span class="spacer"></span><button type="button" id="rivPrint" class="ghost">Imprimir / PDF</button></div>
       <div id="rivBody" class="sum jug-body"></div>
@@ -470,6 +477,17 @@
     <div class="dlg-actions">
       <a id="fisVideoOpen" class="ghost btn-link" target="_blank" rel="noopener">Abrir en otra pestaña ↗</a>
       <button type="button" id="fisVideoClose" class="primary">Cerrar</button>
+    </div>
+  </dialog>
+
+  <!-- Preparación física: añadir ejercicios del libro a un bloque -->
+  <dialog id="dlgFisLib" class="fis-lib-dlg">
+    <h3 id="fisLibPickTitle"></h3>
+    <div id="fisLibPickFilter"></div>
+    <div id="fisLibPickList" class="fis-lib-pick"></div>
+    <div class="dlg-actions">
+      <span id="fisLibPickCount" class="hint"></span>
+      <button type="button" id="fisLibPickDone" class="primary">Listo</button>
     </div>
   </dialog>
 

@@ -739,6 +739,8 @@ function render() {
   if (route === 'rival') renderRivalCard();
   if (route === 'fisico') renderFisicoList();
   if (route === 'fisicoplan') renderFisicoPlan();
+  if (route === 'fisicolib') renderFisicoLib();
+  if (route === 'fisicoej') renderFisicoLibEx();
 
   $('btnPlay').textContent = S.running ? '❚❚' : '▶';
   $('btnPlay').classList.toggle('running', S.running);
@@ -1012,7 +1014,7 @@ function toast(msg) {
 // La pantalla va en la dirección (#partidos, #juego…), así el botón
 // «atrás» del móvil funciona.
 
-const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan'];
+const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan', 'fisicolib', 'fisicoej'];
 let route = 'inicio';
 const routeStack = [];
 const sectionOf = (mode) => (mode === 'entreno' ? 'entrenos' : 'partidos');
@@ -1025,7 +1027,8 @@ function parentRoute(r) {
   if (r === 'jugadora') return 'jugadoras';
   if (r === 'plan' || r === 'biblioteca') return 'entrenos';
   if (r === 'analisis') return 'video';
-  if (r === 'fisicoplan') return 'fisico';
+  if (r === 'fisicoplan' || r === 'fisicolib') return 'fisico';
+  if (r === 'fisicoej') return 'fisicolib';
   return 'inicio';
 }
 
@@ -1051,7 +1054,11 @@ function applyRoute() {
     return;
   }
   // Preparación física: en pruebas, solo la cuenta de pruebas
-  if ((route === 'fisico' || route === 'fisicoplan') && !fisAllowed()) { location.replace('#inicio'); return; }
+  if (route.startsWith('fisico') && !fisAllowed()) { location.replace('#inicio'); return; }
+  if (route === 'fisicoej') {
+    currentFisLibId = arg || '';
+    if (!findFisLib(currentFisLibId)) { location.replace('#fisicolib'); return; }
+  }
   if (route === 'fisicoplan') {
     currentFisicoId = arg || '';
     if (!findFisico(currentFisicoId)) { location.replace('#fisico'); return; }
@@ -1068,7 +1075,7 @@ function applyRoute() {
     currentPlayerNum = +arg;
     if (!PLAYERS.some((p) => p.num === currentPlayerNum)) { location.replace('#jugadoras'); return; }
   }
-  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' ? '/' + arg : '');
+  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' || route === 'fisicoej' ? '/' + arg : '');
   if (routeStack[routeStack.length - 2] === full) routeStack.pop();
   else if (routeStack[routeStack.length - 1] !== full) routeStack.push(full);
 
@@ -1096,6 +1103,8 @@ function renderHeader() {
     rivales: 'Rivales',
     fisico: 'Preparación física',
     fisicoplan: (findFisico(currentFisicoId) || {}).titulo || 'Plan',
+    fisicolib: 'Libro de ejercicios',
+    fisicoej: (findFisLib(currentFisLibId) || {}).nombre || 'Ejercicio',
     rival: (() => { const r = allRivals().find((x) => x.id === currentRivalId); return r ? r.name : 'Rival'; })(),
     jugadora: (() => { const p = PLAYERS.find((x) => x.num === currentPlayerNum); return p ? `${p.num} · ${p.name}` : 'Jugadora'; })(),
     analisis: (curVideo() || {}).titulo || 'Análisis',
@@ -2111,6 +2120,7 @@ async function exportBackup() {
     teclados: loadKeyboards(),
     rivales: load(KEY_RIVALES, []),
     fisico: load(KEY_FISICO, []),
+    fisicoEjercicios: load(KEY_FISICO_LIB, []),
   };
   const name = `telecable-copia-${today()}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
@@ -2177,6 +2187,7 @@ async function importBackup(file) {
   mergeDocs(KEY_KEYBOARDS, 'teclado', data.teclados);
   mergeDocs(KEY_RIVALES, 'rival', data.rivales);
   mergeDocs(KEY_FISICO, 'fisico', data.fisico);
+  mergeDocs(KEY_FISICO_LIB, 'fisicoej', data.fisicoEjercicios);
 
   // Partido en curso: solo si en este dispositivo no hay nada empezado
   let session = false;

@@ -454,7 +454,8 @@ const findFisLib = (id) => loadFisLib().find((x) => x.id === id) || null;
 const saveFisLib = (ex) => upsert(KEY_FISICO_LIB, 'fisicoej', ex);
 const fisCats = () => [...new Set([...FIS_CATS, ...loadFisLib().map((x) => (x.categoria || '').trim()).filter(Boolean)])];
 const fisNorm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const FIS_EX_KEYS = ['nombre', 'series', 'reps', 'carga', 'descanso', 'notas', 'video', 'imagen'];
+// El libro guarda lo que describe el ejercicio; series, repeticiones, carga y descanso se ponen en cada plan
+const FIS_EX_KEYS = ['nombre', 'notas', 'video', 'imagen'];
 const fisCopyFields = (from, to) => { FIS_EX_KEYS.forEach((k) => (to[k] = k === 'imagen' ? (from.imagen ? { ...from.imagen } : null) : from[k] || '')); return to; };
 
 // Categoría que corresponde a un bloque ("Bloque 1 de fuerza" → "Fuerza")
@@ -475,13 +476,12 @@ const fisLibSorted = (list) => [...list].sort((a, b) => (a.nombre || '').localeC
 // Fila de un ejercicio (lista del libro y selector del plan)
 function fisLibRow(x) {
   const e = escapeHtml;
-  const pres = fisPrescription(x);
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'fis-lib-row';
   b.innerHTML = `${x.imagen ? `<img src="${x.imagen.src}" alt="">` : '<span class="fis-lib-noimg">🏋️</span>'}
     <span class="fis-lib-main"><b>${e(x.nombre || 'Sin nombre')}</b>
-      <small>${[x.categoria, pres, fisVideoUrl(x.video) ? '🎬 vídeo' : ''].filter(Boolean).map(e).join(' · ')}</small></span>`;
+      <small>${[x.categoria, fisVideoUrl(x.video) ? '🎬 vídeo' : '', x.notas ? (x.notas.length > 70 ? x.notas.slice(0, 70) + '…' : x.notas) : ''].filter(Boolean).map(e).join(' · ')}</small></span>`;
   return b;
 }
 
@@ -559,11 +559,8 @@ function renderFisicoLibEx(force = false) {
       <label class="fis-wide">Categoría<input data-x="categoria" list="fisCatList" value="${e(x.categoria || '')}" placeholder="Fuerza, Core, Potencia…"></label>
       <datalist id="fisCatList">${fisCats().map((c) => `<option value="${e(c)}">`).join('')}</datalist>
     </div>
-    <p class="hint">Valores por defecto (al añadirlo a un plan se pueden cambiar):</p>
     <div class="fis-block fis-lib-ex">
-      <div class="fis-ex-grid">${FIS_COLS.slice(1, 5).map(([k, l]) => `<label>${l}<input data-x="${k}" value="${e(x[k] || '')}" placeholder="${FIS_HINTS[k]}"></label>`).join('')}</div>
       <textarea data-x="notas" class="fis-ex-notes" rows="4" placeholder="Explicación: cómo se hace, técnica, variantes…">${e(x.notas || '')}</textarea>
-      <div class="fis-ex-preview"></div>
       <div class="fis-ex-img">
         ${x.imagen ? `<img src="${x.imagen.src}" alt="Imagen del ejercicio">` : ''}
         <label class="ghost small fis-img-add">🖼 ${x.imagen ? 'Cambiar imagen' : 'Añadir imagen'}<input type="file" accept="image/*" hidden></label>
@@ -575,10 +572,8 @@ function renderFisicoLibEx(force = false) {
         <button class="primary small-btn fis-vid-see" type="button">▶ Ver</button>
       </div>
     </div>
+    <p class="hint">Series, repeticiones, carga y descanso se ponen en cada plan, al añadir el ejercicio.</p>
     <p class="hint">Se guarda solo mientras escribes. Cambiarlo aquí no cambia los planes que ya lo usan.</p>`;
-  const prev = box.querySelector('.fis-ex-preview');
-  const showPrev = () => { const p = fisPrescription(x); prev.innerHTML = x.nombre || p ? `<span>En el documento:</span> -${e(endDot(x.nombre || 'Ejercicio'))}${p ? ` <u>${e(endDot(p))}</u>` : ''}` : ''; };
-  showPrev();
   const see = box.querySelector('.fis-vid-see'), vin = box.querySelector('[data-x="video"]');
   const syncSee = () => { see.hidden = !fisVideoUrl(vin.value); vin.classList.toggle('bad', !!vin.value.trim() && !fisVideoUrl(vin.value)); };
   syncSee();
@@ -587,7 +582,7 @@ function renderFisicoLibEx(force = false) {
     el.oninput = () => {
       x[el.dataset.x] = el.value;
       clearTimeout(fisLibTimer); fisLibTimer = setTimeout(saveNow, 600);
-      showPrev(); syncSee();
+      syncSee();
       if (el.dataset.x === 'nombre') $('screenTitle').textContent = el.value || 'Ejercicio';
     };
     el.onblur = () => { if (fisLibTimer) saveNow(); };
@@ -653,7 +648,7 @@ function openFisLibPicker(plan, block) {
       const r = fisLibRow(x);
       if (inPlan.has(x.id)) { r.classList.add('added'); r.querySelector('small').textContent += ' · ✓ ya en este bloque'; }
       r.onclick = () => {
-        const ex = fisCopyFields(x, { id: uid(), libId: x.id });
+        const ex = fisCopyFields(x, { ...fisExercise(), libId: x.id });
         // si el bloque solo tiene un ejercicio vacío, se sustituye
         const blank = block.ejercicios.length === 1 && !fisHasContent(block.ejercicios[0]);
         if (blank) block.ejercicios = [ex]; else block.ejercicios.push(ex);
@@ -757,19 +752,19 @@ async function fisParseDocx(file) {
     if (txtSegs.length && txtSegs.every((s) => s.b) && !/^[-–•]/.test(text)) { cat = text.replace(/:$/, ''); last = null; continue; }
     if (/^[-–•]/.test(text)) {
       const body = text.replace(/^[-–•]\s*/, '');
-      if (/^descans/i.test(body)) { if (last) last.descanso = body.replace(/^descansa\s+/i, '').replace(/\.$/, ''); continue; }
+      if (/^descans/i.test(body)) continue; // el descanso se pone a mano en cada plan
       const m = body.match(/^(.+?)(?:\.\s+|\.$|$)([\s\S]*)$/);
       const nombre = m[1].trim();
       let rest = (m[2] || '').trim();
-      const under = segs.filter((s) => s.u).map((s) => s.text).join('').trim();
-      let pres = fisParsePrescription(under);
-      if (pres) rest = rest.replace(under.replace(/^[\s.]+/, ''), '').trim();
-      else if (!under) {
-        const first = rest.match(/^([^.]+)\.?\s*([\s\S]*)$/);
-        if (first && (pres = fisParsePrescription(first[1]))) rest = first[2].trim();
-      }
+      // series, repeticiones y carga no se importan (se ponen a mano en cada plan):
+      // se quita lo subrayado (la prescripción en sus documentos) y una primera frase tipo "2 series de 10…"
+      const groups = [];
+      segs.forEach((sg, i) => { if (!sg.u) return; if (i && segs[i - 1].u && groups.length) groups[groups.length - 1] += sg.text; else groups.push(sg.text); });
+      groups.map((g) => g.replace(/^[\s.,;:]+|\s+$/g, '')).filter(Boolean).forEach((g) => { rest = rest.replace(g, ' '); });
+      const first = rest.trim().match(/^([^.]+)\.?\s*([\s\S]*)$/);
+      if (first && fisParsePrescription(first[1])) rest = first[2];
       rest = rest.replace(/^[\s.,;:]+/, '').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').replace(/\.{2,}/g, '.').trim();
-      last = { nombre, categoria: (() => { const c = fisCatForBlock(cat); return c === 'todas' ? cat : c; })(), series: '', reps: '', carga: '', ...(pres || {}), descanso: '', notas: rest, video: '', img: null };
+      last = { nombre, categoria: (() => { const c = fisCatForBlock(cat); return c === 'todas' ? cat : c; })(), notas: rest, video: '', img: null };
       out.push(last);
     } else if (last) {
       last.notas = (last.notas ? last.notas + ' ' : '') + text; // texto suelto: sigue la explicación anterior
@@ -797,10 +792,9 @@ async function fisImportWord(file) {
   $('fisImportTitle').textContent = `${list.length} ejercicio${list.length === 1 ? '' : 's'} en «${file.name}»`;
   $('fisImportList').innerHTML = list.map((x, i) => {
     const dup = exists(x);
-    const pres = fisPrescription(x);
     return `<label class="fis-imp-row${dup ? ' dup' : ''}"><input type="checkbox" data-i="${i}"${dup ? '' : ' checked'}>
       ${x.imagen ? `<img src="${x.imagen.src}" alt="">` : '<span class="fis-lib-noimg">🏋️</span>'}
-      <span class="fis-lib-main"><b>${e(x.nombre)}</b><small>${[x.categoria, pres, x.descanso ? 'descanso ' + x.descanso : '', x.video ? '🎬 vídeo' : '', dup ? '⚠ ya está en el libro' : ''].filter(Boolean).map(e).join(' · ')}</small>
+      <span class="fis-lib-main"><b>${e(x.nombre)}</b><small>${[x.categoria, x.video ? '🎬 vídeo' : '', x.imagen ? '🖼 imagen' : '', dup ? '⚠ ya está en el libro' : ''].filter(Boolean).map(e).join(' · ')}</small>
       ${x.notas ? `<small class="fis-imp-notes">${e(x.notas.length > 140 ? x.notas.slice(0, 140) + '…' : x.notas)}</small>` : ''}</span></label>`;
   }).join('');
   const count = () => { const n = dlg.querySelectorAll('#fisImportList input:checked').length; $('fisImportOk').textContent = `Importar (${n})`; $('fisImportOk').disabled = !n; };

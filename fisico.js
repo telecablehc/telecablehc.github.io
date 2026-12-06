@@ -14,6 +14,7 @@ const FIS_COLS = [
   ['nombre', 'Ejercicio'], ['series', 'Series'], ['reps', 'Repeticiones / tiempo'],
   ['carga', 'Carga / intensidad'], ['descanso', 'Descanso'], ['notas', 'Observaciones'],
 ];
+const FIS_HINTS = { series: 'p. ej. 3', reps: 'p. ej. 8-10 / 10 s', carga: 'p. ej. 15kg', descanso: 'p. ej. 1 min' };
 const fisAllowed = () => typeof isTester === 'function' && isTester();
 const loadFisico = () => load(KEY_FISICO, []);
 const findFisico = (id) => loadFisico().find((p) => p.id === id) || null;
@@ -74,13 +75,13 @@ function openFisVideo(x) {
   $('fisVideoClose').onclick = () => dlg.close();
   dlg.showModal();
 }
-const fisBlock = (nombre) => ({ id: uid(), nombre, duracion: '', ejercicios: [fisExercise()] });
+const fisBlock = (nombre) => ({ id: uid(), nombre, duracion: '', nota: '', ejercicios: [fisExercise()] });
 const fisCount = (p) => p.bloques.reduce((a, b) => a + b.ejercicios.filter((x) => x.nombre.trim()).length, 0);
 
 function newFisico() {
   const plan = {
     id: uid(), titulo: 'Nuevo plan', fecha: today(), duracion: '', grupo: 'Todo el equipo', objetivo: '', material: '', notas: '',
-    bloques: [fisBlock('Calentamiento'), fisBlock('Parte principal'), fisBlock('Vuelta a la calma')],
+    bloques: ['Movilidad', 'Activación', 'Fuerza', 'Core', 'Recuperación'].map(fisBlock),
     creado: new Date().toISOString(),
   };
   saveFisico(plan);
@@ -164,10 +165,14 @@ function renderFisicoPlan(force = false) {
         <button class="ghost small" data-act="down" title="Bajar bloque">↓</button>
         <button class="ghost small danger" data-act="del" title="Borrar bloque">✕</button>
       </div>
+      <input class="fis-block-note" value="${e(b.nota || '')}" placeholder="Indicación del bloque (opcional), p. ej.: Lo hacéis tipo circuito">
       <div class="fis-exs"></div>
       <button class="ghost small fis-add-ex">+ Ejercicio</button>`;
     const nm = sec.querySelector('.fis-block-name');
     nm.oninput = () => { b.nombre = nm.value; fisSaveSoon(plan); };
+    const bn = sec.querySelector('.fis-block-note');
+    bn.oninput = () => { b.nota = bn.value; fisSaveSoon(plan); };
+    bn.onblur = () => { if (fisSaveTimer) fisSaveNow(plan); };
     const mn = sec.querySelector('.fis-block-min');
     mn.oninput = () => { b.duracion = mn.value; fisSaveSoon(plan); };
     sec.querySelector('[data-act="up"]').onclick = () => move(plan.bloques, bi, -1);
@@ -193,9 +198,10 @@ function renderFisicoPlan(force = false) {
           <button class="ghost small danger" data-act="del" title="Borrar ejercicio">✕</button>
         </div>
         <div class="fis-ex-grid">
-          ${FIS_COLS.slice(1, 5).map(([k, l]) => `<label>${l}<input data-x="${k}" value="${e(x[k] || '')}"></label>`).join('')}
+          ${FIS_COLS.slice(1, 5).map(([k, l]) => `<label>${l}<input data-x="${k}" value="${e(x[k] || '')}" placeholder="${FIS_HINTS[k]}"></label>`).join('')}
         </div>
-        <input data-x="notas" class="fis-ex-notes" placeholder="Observaciones (técnica, progresión, variantes…)" value="${e(x.notas || '')}">
+        <textarea data-x="notas" class="fis-ex-notes" rows="2" placeholder="Explicación: cómo se hace, técnica, variantes…">${e(x.notas || '')}</textarea>
+        <div class="fis-ex-preview"></div>
         <div class="fis-ex-video">
           <span class="fis-vid-ico" aria-hidden="true">🎬</span>
           <input data-x="video" type="url" inputmode="url" placeholder="Vídeo: pega el enlace (YouTube, Instagram, Drive…)" value="${e(x.video || '')}">
@@ -207,8 +213,15 @@ function renderFisicoPlan(force = false) {
       syncSee();
       vin.addEventListener('input', syncSee);
       see.onclick = () => openFisVideo(x);
+      // cómo quedará en el documento
+      const prev = card.querySelector('.fis-ex-preview');
+      const showPrev = () => {
+        const pres = fisPrescription(x), rest = fisRest(x);
+        prev.innerHTML = x.nombre.trim() || pres ? `<span>En el documento:</span> -${e(endDot(x.nombre || 'Ejercicio'))}${pres ? ` <u>${e(endDot(pres))}</u>` : ''}${rest ? ` · -${e(endDot(rest))}` : ''}` : '';
+      };
+      showPrev();
       card.querySelectorAll('[data-x]').forEach((el) => {
-        el.oninput = () => { x[el.dataset.x] = el.value; fisSaveSoon(plan); };
+        el.oninput = () => { x[el.dataset.x] = el.value; fisSaveSoon(plan); showPrev(); };
         el.onblur = () => { if (fisSaveTimer) fisSaveNow(plan); };
       });
       card.querySelector('[data-act="up"]').onclick = () => move(b.ejercicios, xi, -1);
@@ -223,7 +236,7 @@ function renderFisicoPlan(force = false) {
   }));
 
   $('fisAddBlock').onclick = () => { plan.bloques.push(fisBlock('')); redraw(); const n = $('fisBlocks').querySelectorAll('.fis-block-name'); n[n.length - 1].focus(); };
-  $('fisPrint').onclick = () => { fisSaveNow(plan); printHtml(`<div class="sum fis-print">${fisicoHtml(plan)}</div>`); };
+  $('fisPrint').onclick = () => { fisSaveNow(plan); printHtml(fisicoHtml(plan)); };
   $('fisWord').onclick = async () => { fisSaveNow(plan); await shareOrDownload(await fisicoDocx(plan)); };
   $('fisCopy').onclick = () => {
     fisSaveNow(plan);
@@ -243,76 +256,101 @@ function renderFisicoPlan(force = false) {
 }
 
 // ---------- Exportar ----------
+// Con el estilo de los documentos que ya reciben las jugadoras: A4 vertical, Calibri 11, texto
+// justificado, el nombre de cada bloque en negrita y cada ejercicio en un párrafo que empieza por «-»:
+//   -Peso muerto unilateral. 2 series de 8-10 con 15kg. (subrayado) Explicación…
+//   -Descansa 2-3 min.
+//   https://youtu.be/…   (el enlace del vídeo, en azul)
 
 const fisFileName = (plan, ext) => `preparacion-fisica-${plan.fecha || today()}-${(plan.titulo || 'plan').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'plan'}.${ext}`;
-const fisMeta = (plan) => [['Fecha', fmtDate(plan.fecha)], ['Duración', plan.duracion ? plan.duracion + ' min' : ''], ['Grupo', plan.grupo],
-  ['Objetivo', plan.objetivo], ['Material', plan.material]].filter(([, v]) => v && v !== '—');
-const fisRows = (b) => b.ejercicios.filter((x) => FIS_COLS.some(([k]) => (x[k] || '').trim()) || fisVideoUrl(x.video));
+const fisMetaLine = (plan) => [fmtDate(plan.fecha), plan.grupo, plan.objetivo, plan.material ? 'Material: ' + plan.material : '',
+  plan.duracion ? plan.duracion + ' min' : ''].filter((v) => v && v !== '—').join(' · ');
+const fisHasContent = (x) => FIS_COLS.some(([k]) => (x[k] || '').trim()) || fisVideoUrl(x.video);
+const fisRows = (b) => b.ejercicios.filter(fisHasContent);
+const endDot = (t) => { t = String(t || '').trim(); return !t || /[.!?:…)]$/.test(t) ? t : t + '.'; };
+
+// "3" + "8-10" + "15kg" → "3 series de 8-10 con 15kg"
+function fisPrescription(x) {
+  const series = (x.series || '').trim(), reps = (x.reps || '').trim(), carga = (x.carga || '').trim();
+  let p = series ? (/serie/i.test(series) ? series : `${series} serie${series === '1' ? '' : 's'}`) : '';
+  if (reps) p = p ? `${p} de ${reps}` : reps;
+  if (carga) p = p ? `${p} con ${carga}` : carga;
+  return p;
+}
+// "1 min" → "Descansa 1 min"; si ya empieza por "Descans…", tal cual
+const fisRest = (x) => { const d = (x.descanso || '').trim(); return !d || d === '—' ? '' : /^descans/i.test(d) ? d : 'Descansa ' + d; };
+
+// Un plan como lista de párrafos (lo usan el PDF y el Word)
+// tipos: title, meta, head (nombre del bloque), note (*indicación), ex, rest, link, text
+function fisParagraphs(plan) {
+  const P = [{ t: 'title', text: plan.titulo || 'Plan' }];
+  const meta = fisMetaLine(plan);
+  if (meta) P.push({ t: 'meta', text: meta });
+  plan.bloques.forEach((b) => {
+    const rows = fisRows(b);
+    if (!rows.length && !(b.nota || '').trim()) return;
+    P.push({ t: 'head', text: b.nombre || 'Bloque', min: b.duracion });
+    if ((b.nota || '').trim()) P.push({ t: 'note', text: '*' + b.nota.trim() });
+    rows.forEach((x) => {
+      P.push({ t: 'ex', name: endDot(x.nombre || 'Ejercicio'), pres: endDot(fisPrescription(x)), notes: (x.notas || '').trim() });
+      const url = fisVideoUrl(x.video);
+      if (url) P.push({ t: 'link', url });
+      const rest = fisRest(x);
+      if (rest) P.push({ t: 'rest', text: '-' + endDot(rest) });
+    });
+  });
+  if ((plan.notas || '').trim()) { P.push({ t: 'head', text: 'Notas' }); P.push({ t: 'text', text: plan.notas.trim() }); }
+  return P;
+}
 
 // PDF (imprimir)
 function fisicoHtml(plan) {
   const e = escapeHtml;
-  let h = `<p class="meta">${e(TEAM)} · Preparación física</p><h3>${e(plan.titulo || 'Plan')}</h3>`;
-  h += `<p>${fisMeta(plan).map(([k, v]) => `<b>${k}:</b> ${e(v)}`).join(' &nbsp;·&nbsp; ')}</p>`;
-  plan.bloques.forEach((b) => {
-    const rows = fisRows(b);
-    if (!rows.length && !b.nombre) return;
-    h += `<h4>${e(b.nombre || 'Bloque')}${b.duracion ? ` <small>(${e(b.duracion)} min)</small>` : ''}</h4>`;
-    h += `<div class="tbl"><table><thead><tr><th>#</th>${FIS_COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${
-      rows.length ? rows.map((x, i) => `<tr><td>${i + 1}</td>${FIS_COLS.map(([k]) => `<td>${e(x[k] || '')}${k === 'notas' && fisVideoUrl(x.video) ? `${x.notas ? '<br>' : ''}<a href="${e(fisVideoUrl(x.video))}" target="_blank" rel="noopener">▶ Ver vídeo</a>` : ''}</td>`).join('')}</tr>`).join('')
-        : `<tr><td class="empty" colspan="${FIS_COLS.length + 1}">Sin ejercicios</td></tr>`}</tbody></table></div>`;
-  });
-  if (plan.notas) h += `<h4>Notas</h4><p class="notes">${e(plan.notas)}</p>`;
-  return h;
+  const br = (t) => e(t).replace(/\n/g, '<br>');
+  return `<div class="fis-doc">${fisParagraphs(plan).map((p) => {
+    if (p.t === 'title') return `<p class="fd-title">${e(p.text)}</p>`;
+    if (p.t === 'meta') return `<p class="fd-meta">${e(p.text)}</p>`;
+    if (p.t === 'head') return `<p class="fd-head"><b>${e(p.text)}</b>${p.min ? ` <span class="fd-min">(${e(p.min)} min)</span>` : ''}</p>`;
+    if (p.t === 'ex') return `<p>-${e(p.name)}${p.pres ? ` <u>${e(p.pres)}</u>` : ''}${p.notes ? ' ' + br(p.notes) : ''}</p>`;
+    if (p.t === 'link') return `<p><a href="${e(p.url)}" target="_blank" rel="noopener">${e(p.url)}</a></p>`;
+    return `<p>${br(p.text)}</p>`;
+  }).join('')}</div>`;
 }
 
-// Word (.docx): documento sencillo (título, datos, una tabla por bloque y notas)
+// Word (.docx)
 function fisicoDocx(plan) {
   const x = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const run = (text, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${o.sz || 20}"/></w:rPr>${
+  const run = (text, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.u ? '<w:u w:val="single"/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr>${
     String(text ?? '').split('\n').map((l, i) => `${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${x(l)}</w:t>`).join('')}</w:r>`;
-  const para = (runs, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}"/>${o.keep ? '<w:keepNext/>' : ''}</w:pPr>${runs}</w:p>`;
-  const links = []; // enlaces a los vídeos (relaciones rId2, rId3…)
-  const link = (url, text) => {
+  const para = (runs, o = {}) => `<w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}${o.after != null ? `<w:spacing w:after="${o.after}"/>` : ''}<w:jc w:val="${o.jc || 'both'}"/></w:pPr>${runs}</w:p>`;
+  const links = []; // enlaces a los vídeos: relaciones rId2, rId3… (rId1 = estilos)
+  const link = (url) => {
     links.push(url);
-    return `<w:hyperlink r:id="rId${links.length + 1}"><w:r><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${x(text)}</w:t></w:r></w:hyperlink>`;
+    return `<w:hyperlink r:id="rId${links.length + 1}" w:history="1"><w:r><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${x(url)}</w:t></w:r></w:hyperlink>`;
   };
-  const cell = (text, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}</w:tcPr>${
-    para(run(text, { b: o.b, sz: 18 }), { after: 0 })}${o.video ? para(link(o.video, '▶ Ver vídeo'), { after: 0 }) : ''}</w:tc>`;
-  const widths = [500, 3800, 1000, 2200, 2200, 1500, 3600]; // # + columnas (ancho útil de A4 horizontal)
-  const border = (s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`;
-  const table = (rows) => `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${
-    ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>
-    <w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>
-    <w:tr><w:trPr><w:tblHeader/></w:trPr>${['#', ...FIS_COLS.map(([, l]) => l)].map((l, i) => cell(l, widths[i], { b: true, fill: 'E6E6E6' })).join('')}</w:tr>
-    ${rows.map((r, n) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${[String(n + 1), ...FIS_COLS.map(([k]) => r[k] || '')].map((t, i) => cell(t, widths[i], i === FIS_COLS.length ? { video: fisVideoUrl(r.video) } : {})).join('')}</w:tr>`).join('')}</w:tbl>`;
-
-  let body = para(run(`${TEAM} · Preparación física`, { sz: 18, color: '666666' }));
-  body += para(run(plan.titulo || 'Plan', { b: true, sz: 32 }), { after: 120 });
-  fisMeta(plan).forEach(([k, v]) => (body += para(run(k + ': ', { b: true }) + run(v), { after: 20 })));
-  plan.bloques.forEach((b) => {
-    const rows = fisRows(b);
-    if (!rows.length && !b.nombre) return;
-    body += para(run(b.nombre || 'Bloque', { b: true, sz: 24, color: '1F4E99' }) + (b.duracion ? run(`  (${b.duracion} min)`, { sz: 20, color: '666666' }) : ''), { before: 240, keep: true });
-    body += rows.length ? table(rows) : para(run('Sin ejercicios', { color: '888888' }));
-  });
-  if (plan.notas) {
-    body += para(run('Notas', { b: true, sz: 24, color: '1F4E99' }), { before: 240, keep: true });
-    body += para(run(plan.notas));
-  }
-  // A4 horizontal (las tablas tienen 7 columnas)
+  const body = fisParagraphs(plan).map((p) => {
+    if (p.t === 'title') return para(run(p.text, { b: true, sz: 28 }), { after: 40, jc: 'left' });
+    if (p.t === 'meta') return para(run(p.text, { color: '666666', sz: 20 }), { jc: 'left' });
+    if (p.t === 'head') return para(run(p.text, { b: true }) + (p.min ? run(` (${p.min} min)`, { color: '666666' }) : ''), { keep: true });
+    if (p.t === 'ex') return para(run('-' + p.name) + (p.pres ? run(' ') + run(p.pres, { u: true }) : '') + (p.notes ? run(' ' + p.notes) : ''));
+    if (p.t === 'link') return para(link(p.url), { jc: 'left' });
+    return para(run(p.text));
+  }).join('');
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}
-<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  // Estilo por defecto como el de sus documentos: Calibri 11, espaciado 10 pt después, interlineado 1,15
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="200" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
   const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
   const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${links.map((u, i) =>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${links.map((u, i) =>
     `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${x(u)}" TargetMode="External"/>`).join('')}</Relationships>`;
   const f = (name, text) => new File([text], name, { type: 'application/xml' });
-  return makeZip([f('[Content_Types].xml', types), f('_rels/.rels', rels), f('word/document.xml', doc), f('word/_rels/document.xml.rels', docRels)])
+  return makeZip([f('[Content_Types].xml', types), f('_rels/.rels', rels), f('word/document.xml', doc), f('word/styles.xml', styles), f('word/_rels/document.xml.rels', docRels)])
     .then((blob) => new File([blob], fisFileName(plan, 'docx'), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
 }

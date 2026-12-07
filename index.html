@@ -638,6 +638,15 @@
           <button type="button" id="btnLogout" class="ghost danger">Cerrar sesión</button>
         </div>
       </div>
+      <!-- Solo la cuenta de pruebas: partidos y entrenos ficticios -->
+      <div id="demoBox" class="demo-box" hidden>
+        <h4>🧪 Datos de prueba</h4>
+        <p class="hint">Partidos ficticios de las jornadas ya jugadas y entrenos de las últimas semanas, para ver resúmenes, totales, fichas y gráficos. Solo se guardan en la cuenta de pruebas. <span id="demoInfo"></span></p>
+        <div class="row-btns">
+          <button type="button" id="btnDemoCreate" class="ghost">Crear datos de prueba</button>
+          <button type="button" id="btnDemoDelete" class="ghost danger">Borrar datos de prueba</button>
+        </div>
+      </div>
       <h4>Ayuda</h4>
       <p><a class="ghost file-btn" href="manual.html">📖 Manual de uso</a></p>
       <h4>Sin conexión</h4>
@@ -701,6 +710,7 @@
   <script src="jugadoras.js"></script>
   <script src="rivales.js"></script>
   <script src="fisico.js"></script>
+  <script src="demo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

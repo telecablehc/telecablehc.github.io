@@ -2237,6 +2237,7 @@ function openSettings() {
   renderLastBackup();
   $('partLen').value = S.partLen;
   $('partsNum').value = S.parts;
+  if (typeof renderDemoBox === 'function') renderDemoBox();
   $('dlgSettings').showModal();
 }
 

@@ -234,7 +234,7 @@ function indGoalSvg(goals, mode, title = '') {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
       const n = counts[r][c], x = X0 + (c * IW) / 3, y = top + Y0 + (r * IH) / 3;
       // un solo color, más intenso cuantos más goles (0 goles: sin color)
-      if (n) s += `<rect x="${x + 1}" y="${y + 1}" width="${IW / 3 - 2}" height="${IH / 3 - 2}" fill="#d62828" fill-opacity="${(0.12 + 0.5 * (n / max)).toFixed(2)}"/>`;
+      if (n) s += `<rect x="${x + 1}" y="${y + 1}" width="${IW / 3 - 2}" height="${IH / 3 - 2}" fill="#c1121f" fill-opacity="${(0.15 + 0.7 * (n / max)).toFixed(2)}"/>`;
     }
     s += `<g stroke="#9aa3ae" stroke-width="1" stroke-dasharray="4 3">
       <line x1="${X0 + IW / 3}" y1="${top + Y0}" x2="${X0 + IW / 3}" y2="${top + Y0 + IH}"/><line x1="${X0 + (2 * IW) / 3}" y1="${top + Y0}" x2="${X0 + (2 * IW) / 3}" y2="${top + Y0 + IH}"/>

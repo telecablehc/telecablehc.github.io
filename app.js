@@ -741,6 +741,9 @@ function render() {
   if (route === 'fisicoplan') renderFisicoPlan();
   if (route === 'fisicolib') renderFisicoLib();
   if (route === 'fisicoej') renderFisicoLibEx();
+  if (route === 'individual') renderIndTeams();
+  if (route === 'indequipo') renderIndTeam();
+  if (route === 'indjugadora') renderIndPlayer();
 
   $('btnPlay').textContent = S.running ? '❚❚' : '▶';
   $('btnPlay').classList.toggle('running', S.running);
@@ -1014,7 +1017,7 @@ function toast(msg) {
 // La pantalla va en la dirección (#partidos, #juego…), así el botón
 // «atrás» del móvil funciona.
 
-const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan', 'fisicolib', 'fisicoej'];
+const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan', 'fisicolib', 'fisicoej', 'individual', 'indequipo', 'indjugadora'];
 let route = 'inicio';
 const routeStack = [];
 const sectionOf = (mode) => (mode === 'entreno' ? 'entrenos' : 'partidos');
@@ -1029,6 +1032,8 @@ function parentRoute(r) {
   if (r === 'analisis') return 'video';
   if (r === 'fisicoplan' || r === 'fisicolib') return 'fisico';
   if (r === 'fisicoej') return 'fisicolib';
+  if (r === 'indequipo') return 'individual';
+  if (r === 'indjugadora') return 'indequipo/' + currentIndTeam;
   return 'inicio';
 }
 
@@ -1055,6 +1060,8 @@ function applyRoute() {
   }
   // Preparación física: en pruebas, solo la cuenta de pruebas
   if (route.startsWith('fisico') && !fisAllowed()) { location.replace('#inicio'); return; }
+  // Análisis individual: en pruebas, solo la cuenta de pruebas
+  if ((route === 'individual' || route === 'indequipo' || route === 'indjugadora') && !indRoute(route, arg)) return;
   if (route === 'fisicoej') {
     currentFisLibId = arg || '';
     if (!findFisLib(currentFisLibId)) { location.replace('#fisicolib'); return; }
@@ -1075,7 +1082,7 @@ function applyRoute() {
     currentPlayerNum = +arg;
     if (!PLAYERS.some((p) => p.num === currentPlayerNum)) { location.replace('#jugadoras'); return; }
   }
-  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' || route === 'fisicoej' ? '/' + arg : '');
+  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' || route === 'fisicoej' || route === 'indequipo' || route === 'indjugadora' ? '/' + arg : '');
   if (routeStack[routeStack.length - 2] === full) routeStack.pop();
   else if (routeStack[routeStack.length - 1] !== full) routeStack.push(full);
 
@@ -1105,6 +1112,9 @@ function renderHeader() {
     fisicoplan: (findFisico(currentFisicoId) || {}).titulo || 'Plan',
     fisicolib: 'Libro de ejercicios',
     fisicoej: (findFisLib(currentFisLibId) || {}).nombre || 'Ejercicio',
+    individual: 'Análisis individual',
+    indequipo: route === 'indequipo' ? indTitle(route) : '',
+    indjugadora: route === 'indjugadora' ? indTitle(route) : '',
     rival: (() => { const r = allRivals().find((x) => x.id === currentRivalId); return r ? r.name : 'Rival'; })(),
     jugadora: (() => { const p = PLAYERS.find((x) => x.num === currentPlayerNum); return p ? `${p.num} · ${p.name}` : 'Jugadora'; })(),
     analisis: (curVideo() || {}).titulo || 'Análisis',
@@ -2121,6 +2131,7 @@ async function exportBackup() {
     rivales: load(KEY_RIVALES, []),
     fisico: load(KEY_FISICO, []),
     fisicoEjercicios: load(KEY_FISICO_LIB, []),
+    individual: load(KEY_INDIV, []),
   };
   const name = `telecable-copia-${today()}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
@@ -2188,6 +2199,7 @@ async function importBackup(file) {
   mergeDocs(KEY_RIVALES, 'rival', data.rivales);
   mergeDocs(KEY_FISICO, 'fisico', data.fisico);
   mergeDocs(KEY_FISICO_LIB, 'fisicoej', data.fisicoEjercicios);
+  mergeDocs(KEY_INDIV, 'individual', data.individual);
 
   // Partido en curso: solo si en este dispositivo no hay nada empezado
   let session = false;

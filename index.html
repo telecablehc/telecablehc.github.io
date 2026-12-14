@@ -48,6 +48,10 @@
           <span class="home-btn-title">Preparación física <small class="test-badge">🧪 Pruebas</small></span>
           <span class="home-btn-sub">Planes del preparador físico · PDF y Word</span>
         </button>
+        <button class="home-btn solo-pruebas" data-go="individual">
+          <span class="home-btn-title">Análisis individual <small class="test-badge">🧪 Pruebas</small></span>
+          <span class="home-btn-sub">Cada equipo · cada jugadora</span>
+        </button>
         <a class="home-manual" href="manual.html">📖 Manual de uso</a>
       </div>
     </section>
@@ -339,6 +343,16 @@
     <!-- ===== Rivales: lista y ficha de cada uno ===== -->
     <section id="screen-rivales" class="screen" hidden>
       <div id="rivList" class="jug-list"></div>
+    </section>
+    <!-- ===== Análisis individual (en pruebas): equipos → jugadoras → ficha ===== -->
+    <section id="screen-individual" class="screen" hidden>
+      <div id="indList" class="jug-list"></div>
+    </section>
+    <section id="screen-indequipo" class="screen" hidden>
+      <div id="indTeamList" class="jug-list"></div>
+    </section>
+    <section id="screen-indjugadora" class="screen" hidden>
+      <div id="indBody" class="sum jug-body"></div>
     </section>
     <section id="screen-fisico" class="screen" hidden>
       <div id="fisList" class="jug-list"></div>
@@ -710,6 +724,7 @@
   <script src="jugadoras.js"></script>
   <script src="rivales.js"></script>
   <script src="fisico.js"></script>
+  <script src="individual.js"></script>
   <script src="demo.js"></script>
   <script src="app.js"></script>
 </body>

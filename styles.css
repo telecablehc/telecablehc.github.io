@@ -819,3 +819,4 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 .fis-imp-row.dup { opacity: .7; }
 .fis-imp-notes { font-size: 12px; }
 .demo-box { border: 1px dashed #ffd60a; border-radius: 10px; padding: 4px 10px 10px; margin: 10px 0; }
+.ind-own { border-color: var(--brand); }

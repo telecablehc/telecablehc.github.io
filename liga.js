@@ -1,5 +1,4 @@
-// Partidos de la liga entre los demás equipos (los nuestros están en calendar.js; aquí solo
-// los dos que allí faltan, J25 y J26, que siguen sin fecha) — OK Liga Iberdrola 2026/2027
+// Partidos de la liga entre los demás equipos (los nuestros están en calendar.js) — OK Liga Iberdrola 2026/2027
 // Generado a partir de la misma página guardada de la RFEP que calendar.js, del 16/11/2026: las fechas y horas pueden
 // haber cambiado después. a: equipo local, b: visitante (nombres como en calendar.js). resultado: local-visitante.
 // Corregido a mano: J20 Manlleu – Palau, 2027 (en la página pone 2026, antes de empezar la temporada).
@@ -163,7 +162,5 @@ const LIGA = [
   {"id":"okli2627-j26-fenie-energia-cerdanyola-cch","jornada":26,"fecha":"","hora":"","a":"FENIE ENERGIA CERDANYOLA CCH","b":"GENERALI HC PALAU","resultado":""},
   {"id":"okli2627-j26-bembibre-hockey-club","jornada":26,"fecha":"","hora":"","a":"BEMBIBRE HOCKEY CLUB","b":"VICIO PHC SANT CUGAT","resultado":""},
   {"id":"okli2627-j26-marineda-hockey","jornada":26,"fecha":"","hora":"","a":"MARINEDA HOCKEY","b":"CP VILA-SANA COOP D'IVARS","resultado":""},
-  {"id":"okli2627-j26-lleidanet-hc-alpicat","jornada":26,"fecha":"","hora":"","a":"LLEIDANET HC ALPICAT","b":"ESNECA FRAGA","resultado":""},
-  {"id":"okli2627-j25","jornada":25,"fecha":"","hora":"","a":"GENERALI HC PALAU","b":"Telecable HC","resultado":""},
-  {"id":"okli2627-j26","jornada":26,"fecha":"","hora":"","a":"Telecable HC","b":"MARTINELIA MANLLEU","resultado":""}
+  {"id":"okli2627-j26-lleidanet-hc-alpicat","jornada":26,"fecha":"","hora":"","a":"LLEIDANET HC ALPICAT","b":"ESNECA FRAGA","resultado":""}
 ];

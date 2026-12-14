@@ -125,8 +125,7 @@ function indGames() {
     out.push({ id, fecha: fecha || '', hora, jornada, a: local ? IND_OWN : R, b: local ? R : IND_OWN, rec });
   };
   CALENDARIO.forEach((f) => add(f.id, f.fecha, f.hora, f.rival, f.local, f.jornada, recordForFixture(f, history)));
-  const teamId = (n) => (n === TEAM ? IND_OWN : rivalId(n));
-  LIGA.filter((f) => !CALENDARIO.some((x) => x.id === f.id)).forEach((f) => out.push({ id: f.id, fecha: f.fecha, hora: f.hora, jornada: f.jornada, a: teamId(f.a), b: teamId(f.b), rec: null, resultado: f.resultado }));
+  LIGA.forEach((f) => out.push({ id: f.id, fecha: f.fecha, hora: f.hora, jornada: f.jornada, a: rivalId(f.a), b: rivalId(f.b), rec: null, resultado: f.resultado }));
   history.filter((r) => !used.has(r.id) && r.info.rival && rivalKey(r.info.rival)).forEach((r) => add(r.id, r.info.fecha, r.info.hora, r.info.rival, r.info.local !== 'fuera', r.info.jornada, r));
   indGameDocs().forEach((d) => {
     const id = d.id.slice(8);

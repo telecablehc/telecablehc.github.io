@@ -35,4 +35,6 @@ const CALENDARIO = [
   {"id":"okli2627-j22","jornada":22,"fecha":"2027-04-17","hora":"19:15","local":true,"rival":"ESNECA FRAGA","pabellon":"PABELLÓN DE MATA JOVE (LA CALZADA)","resultado":""},
   {"id":"okli2627-j23","jornada":23,"fecha":"2027-04-24","hora":"19:00","local":false,"rival":"CP VILA-SANA COOP D'IVARS","pabellon":"PAVELLÓ MUNICIPAL DE VILA-SANA","resultado":""},
   {"id":"okli2627-j24","jornada":24,"fecha":"2027-05-01","hora":"19:15","local":true,"rival":"VICIO PHC SANT CUGAT","pabellon":"PABELLÓN DE MATA JOVE (LA CALZADA)","resultado":""},
+  {"id":"okli2627-j25","jornada":25,"fecha":"","hora":"","local":false,"rival":"GENERALI HC PALAU","pabellon":"HOQUEI CLUB PALAU PLEGAMANS","resultado":""},
+  {"id":"okli2627-j26","jornada":26,"fecha":"","hora":"","local":true,"rival":"MARTINELIA MANLLEU","pabellon":"PABELLÓN DE MATA JOVE (LA CALZADA)","resultado":""},
 ];

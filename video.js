@@ -8,6 +8,8 @@
 //   en cada sesión se vuelve a elegir; las marcas, clips y dibujos sí se sincronizan.
 // - Enlace de tiivii (p. ej. https://kennicut.tiivii.com/player/2204): el vídeo es público y se reproduce
 //   dentro de la app (hls.js), con todo como un archivo; solo se guarda el enlace (se sincroniza).
+// - Enlace de YouTube (youtube.js): se ve dentro de la app con el reproductor de YouTube; todo menos descargar
+//   clips y acciones en vídeo (YouTube no da acceso a la imagen).
 // - OK Liga TV: la plataforma no deja que otra app controle su vídeo. Se guarda el enlace y se usa
 //   un cronómetro sincronizado a mano para marcar; ver/dibujar/descargar clips necesita el archivo.
 // Usa funciones de app.js / entrenos.js solo en tiempo de ejecución.
@@ -61,7 +63,7 @@ const DRAW_COLORS = ['#ff3b30', '#ffd60a', '#ffffff', '#0a84ff', '#30d158'];
 let currentVideoId = null;
 let vaTab = 'marks';
 let vaFilter = { tipo: 'todos', num: 'todas', tema: 'todos' };
-const loadedFiles = {}; // id del análisis → { url, name, size } o { url, stream: true } (solo en esta sesión)
+const loadedFiles = {}; // id del análisis → { url, name, size }, { url, stream: true } o { url, yt: id de YouTube } (solo en esta sesión)
 const streamState = {}; // id del análisis → { loading, error } al buscar el vídeo de un enlace
 let hls = null;         // reproductor HLS (enlaces de tiivii)
 let vaClock = { running: false, base: 0, since: 0 }; // cronómetro (OK Liga TV)
@@ -78,10 +80,14 @@ const loadVideos = () => load(KEY_VIDEOS, []);
 const findVideo = (id) => loadVideos().find((v) => v.id === id) || null;
 const saveVideo = (v) => upsert(KEY_VIDEOS, 'video', v);
 const curVideo = () => findVideo(currentVideoId);
-// ¿El vídeo se ve dentro de la app? (archivo o enlace de tiivii; OK Liga TV no)
-const playsInApp = (v) => v.fuente === 'archivo' || v.fuente === 'tiivii';
-const SOURCE_NAME = { archivo: 'Archivo de vídeo', tiivii: 'Enlace (tiivii)', okliga: 'OK Liga TV' };
-const notLoaded = (v) => alert(v.fuente === 'tiivii' ? 'El vídeo del enlace aún no se ha cargado.' : 'Primero elige el archivo de vídeo.');
+// ¿Es un enlace que se abre en la app? (tiivii o YouTube: el mismo botón en «Nuevo análisis»)
+const isLink = (v) => v.fuente === 'tiivii' || v.fuente === 'youtube';
+// ¿El vídeo se ve dentro de la app? (archivo, tiivii o YouTube; OK Liga TV no)
+const playsInApp = (v) => v.fuente === 'archivo' || isLink(v);
+// ¿Se pueden descargar trozos en vídeo? (YouTube no lo permite)
+const canRecord = (v) => playsInApp(v) && v.fuente !== 'youtube';
+const SOURCE_NAME = { archivo: 'Archivo de vídeo', tiivii: 'Enlace (tiivii)', youtube: 'Enlace (YouTube)', okliga: 'OK Liga TV' };
+const notLoaded = (v) => alert(isLink(v) ? 'El vídeo del enlace aún no se ha cargado.' : 'Primero elige el archivo de vídeo.');
 
 // ---------- Enlaces de tiivii ----------
 // https://<club>.tiivii.com/player/<n> → página pública del reproductor → enlace del vídeo (.m3u8)
@@ -103,8 +109,15 @@ async function loadStream(v) {
   streamState[v.id] = { loading: true };
   renderAnalysis();
   try {
-    const url = await resolveTiivii(v.url);
-    loadedFiles[v.id] = { url, stream: true, link: v.url };
+    if (v.fuente === 'youtube') {
+      const yt = youtubeId(v.url);
+      if (!yt) throw new Error('El enlace no es de un vídeo de YouTube.');
+      await loadYoutubeApi();
+      loadedFiles[v.id] = { url: 'youtube:' + yt, yt, link: v.url };
+    } else {
+      const url = await resolveTiivii(v.url);
+      loadedFiles[v.id] = { url, stream: true, link: v.url };
+    }
     streamState[v.id] = {};
   } catch (err) {
     streamState[v.id] = { error: navigator.onLine ? err.message : 'Sin conexión: el vídeo del enlace necesita internet.' };
@@ -112,9 +125,32 @@ async function loadStream(v) {
   if (curVideo() && curVideo().id === v.id) renderAnalysis();
 }
 
-// Pone en el reproductor un archivo (blob) o un vídeo HLS
+// Enseña el reproductor de YouTube o el normal (y para el que no se usa)
+function showPlayer(yt) {
+  $('vaYt').hidden = !yt;
+  $('vaVideo').hidden = yt;
+  (yt ? $('vaVideo') : ytMain).pause();
+}
+
+// Pone en el reproductor un archivo (blob), un vídeo HLS o uno de YouTube
 function attachSource(loaded) {
-  const video = vid();
+  showPlayer(!!loaded.yt);
+  if (loaded.yt) {
+    if (ytMain.id === loaded.yt) return;
+    const id = currentVideoId;
+    // privado, borrado, sin permiso para insertarlo…: se explica y se puede reintentar
+    ytMain.onerror = (text) => {
+      if ($('dlgClip').open) closeClipWindow();
+      ytMain.destroy();
+      delete loadedFiles[id];
+      streamState[id] = { error: text };
+      if (route === 'analisis' && currentVideoId === id) renderAnalysis();
+    };
+    ytMain.playbackRate = +$('vaSpeed').value || 1;
+    ytMain.load(loaded.yt).catch((err) => ytMain.onerror(err.message));
+    return;
+  }
+  const video = $('vaVideo');
   if (video.dataset.src === loaded.url) return;
   if (hls) { hls.destroy(); hls = null; }
   video.dataset.src = loaded.url;
@@ -163,10 +199,10 @@ function renderVideoList() {
     const b = document.createElement('button');
     b.className = 'fixture';
     b.innerHTML = '<span class="fx-j"></span><span class="fx-main"><b></b><small></small></span><span class="fx-state"></span>';
-    b.querySelector('.fx-j').textContent = { okliga: '📺', tiivii: '🔗' }[v.fuente] || '🎞️';
+    b.querySelector('.fx-j').textContent = { okliga: '📺', tiivii: '🔗', youtube: '🔗' }[v.fuente] || '🎞️';
     b.querySelector('b').textContent = v.titulo || 'Análisis';
     const fecha = v.fecha ? v.fecha.split('-').reverse().join('/') : '';
-    b.querySelector('small').textContent = `${fecha}${fecha ? ' · ' : ''}${{ okliga: 'OK Liga TV', tiivii: 'Enlace (tiivii)' }[v.fuente] || 'Archivo'}`;
+    b.querySelector('small').textContent = `${fecha}${fecha ? ' · ' : ''}${v.fuente === 'archivo' ? 'Archivo' : SOURCE_NAME[v.fuente] || 'Archivo'}`;
     const nDraw = v.marcas.filter((m) => m.dibujo).length;
     b.querySelector('.fx-state').textContent =
       `${v.marcas.length - nDraw} acciones · ${v.clips.length} clips${nDraw ? ` · ${nDraw} dibujos` : ''}`;
@@ -207,10 +243,10 @@ function openVideoDialog(existing = null) {
     if (f.fecha) $('dvFecha').value = f.fecha;
   };
   const drawFuente = () => {
-    $('dvFuente').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.f === v.fuente));
+    $('dvFuente').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.f === (isLink(v) ? 'tiivii' : v.fuente)));
     $('dvUrlWrap').hidden = v.fuente === 'archivo';
-    $('dvUrlLabel').textContent = v.fuente === 'tiivii' ? 'Enlace del vídeo en tiivii (uno por partido)' : 'Enlace del partido en OK Liga TV';
-    $('dvUrl').placeholder = v.fuente === 'tiivii' ? 'https://kennicut.tiivii.com/player/…' : 'https://www.okliga.tv/…';
+    $('dvUrlLabel').textContent = isLink(v) ? 'Enlace del vídeo en tiivii o YouTube' : 'Enlace del partido en OK Liga TV';
+    $('dvUrl').placeholder = isLink(v) ? 'https://kennicut.tiivii.com/player/… o https://youtu.be/…' : 'https://www.okliga.tv/…';
   };
   $('dvFuente').querySelectorAll('button').forEach((b) => (b.onclick = () => { v.fuente = b.dataset.f; drawFuente(); }));
   drawFuente();
@@ -235,13 +271,20 @@ function openVideoDialog(existing = null) {
       alert('El enlace debe ser de OK Liga TV (https://www.okliga.tv/…).');
       return;
     }
-    if (v.fuente === 'tiivii' && !TIIVII_RE.test(v.url)) {
-      alert('Pega el enlace del vídeo en tiivii, por ejemplo https://kennicut.tiivii.com/player/2204');
-      return;
+    // el mismo botón vale para tiivii y YouTube: se distingue por el enlace
+    if (isLink(v)) {
+      const yt = youtubeId(v.url);
+      if (!yt && !TIIVII_RE.test(v.url)) {
+        alert('Pega el enlace del vídeo en tiivii o en YouTube, por ejemplo:\nhttps://kennicut.tiivii.com/player/2204\nhttps://www.youtube.com/watch?v=…');
+        return;
+      }
+      v.fuente = yt ? 'youtube' : 'tiivii';
+      if (yt) v.url = `https://www.youtube.com/watch?v=${yt}`;
     }
     // si cambia el enlace o la fuente, se vuelve a cargar el vídeo
     const lf = loadedFiles[v.id];
-    if (lf && (lf.stream ? v.fuente !== 'tiivii' || lf.link !== v.url : v.fuente !== 'archivo')) { delete loadedFiles[v.id]; delete streamState[v.id]; }
+    if (lf && (lf.link ? !isLink(v) || lf.link !== v.url : v.fuente !== 'archivo')) delete loadedFiles[v.id];
+    if (!lf || !loadedFiles[v.id]) delete streamState[v.id];
     saveVideo(v);
     $('dlgVideo').close();
     if (existing) renderAnalysis(); else go('analisis/' + v.id);
@@ -251,7 +294,10 @@ function openVideoDialog(existing = null) {
 
 // ---------- Pantalla de un análisis ----------
 
-const vid = () => $('vaVideo');
+// El reproductor del análisis abierto: el <video> o el de YouTube (se usan igual)
+let ytMain = null, ytClip = null;
+const vid = () => ((loadedFiles[currentVideoId] || {}).yt ? ytMain : $('vaVideo'));
+const clipVid = () => (clipWin && clipWin.yt ? ytClip : $('clipVideo'));
 
 // Tiempo actual (del vídeo o del cronómetro de OK Liga TV), en segundos
 function vaNow() {
@@ -288,7 +334,8 @@ function renderAnalysis() {
   $('vaFileBox').hidden = !file;
   $('vaTvBox').hidden = file;
   const loaded = loadedFiles[v.id];
-  const stream = v.fuente === 'tiivii';
+  const stream = isLink(v);
+  if (!loaded || !loaded.yt) ytMain.pause();
   $('vaStreamBox').hidden = !stream || !!loaded;
   if (stream && !loaded) {
     const st = streamState[v.id] || {};
@@ -297,6 +344,7 @@ function renderAnalysis() {
     $('vaStreamRetry').hidden = !st.error;
     $('vaStreamRetry').onclick = () => { delete streamState[v.id]; loadStream(v); };
     $('vaStreamLink').href = v.url || '#';
+    $('vaStreamLink').textContent = `Abrir en ${v.fuente === 'youtube' ? 'YouTube' : 'tiivii'} ↗`;
   }
   if (file) {
     $('vaPickFile').hidden = !!loaded || stream;
@@ -534,7 +582,7 @@ function renderMarks(v) {
   const dlAll = document.createElement('button');
   dlAll.className = 'ghost add-past';
   dlAll.textContent = `⬇ Descargar ${list.length === v.marcas.length ? 'todas' : 'estas'} (${list.length})`;
-  dlAll.hidden = !playsInApp(v) || !list.length;
+  dlAll.hidden = !canRecord(v) || !list.length;
   dlAll.onclick = () => (canPlay ? downloadAllClips(list.map((m) => markAsClip(v, m)), dlAll, 'acciones') : notLoaded(v));
   const top = document.createElement('div');
   top.className = 'row-btns va-dl-all';
@@ -557,7 +605,7 @@ function renderMarks(v) {
     }
     row.querySelector('.va-mark-go').onclick = () => goToMark(list, list.indexOf(m));
     const dl = row.querySelector('.va-m-dl');
-    dl.hidden = !playsInApp(v);
+    dl.hidden = !canRecord(v);
     dl.onclick = () => (canPlay ? downloadClip(markAsClip(v, m), dl) : notLoaded(v));
     row.querySelector('.danger').onclick = () => {
       if (!confirm(m.stat ? '¿Borrar esta marca? También se quita del marcador y la estadística del partido.' : '¿Borrar esta marca?')) return;
@@ -758,6 +806,7 @@ function renderClips(v) {
     className: 'primary', textContent: `▶ Ver ${vaFilter.tema === 'todos' ? 'todos' : 'los de «' + vaFilter.tema + '»'} (${visible.length})`,
   });
   seeBtn.onclick = () => { const l = Object.values(groups).flat(); if (canPlay) openClipWindow(l[0], l, true); else notLoaded(v); };
+  allBtn.hidden = !canRecord(v);
   all.append(seeBtn, allBtn);
   all.hidden = !playsInApp(v) || !visible.length;
   box.replaceChildren(all, ...Object.entries(groups).flatMap(([tema, clips]) => {
@@ -782,7 +831,7 @@ function renderClips(v) {
       else if (playsInApp(v)) play.onclick = () => notLoaded(v);
       else { play.textContent = '📺 Ver en OK Liga TV'; play.onclick = () => alert(`Ve a ${fmtVT(c.inicio)} en OK Liga TV (hasta ${fmtVT(c.fin)}).`); }
       const dl = row.querySelector('.va-c-dl');
-      dl.hidden = !playsInApp(v);
+      dl.hidden = !canRecord(v);
       dl.onclick = () => (canPlay ? downloadClip(c, dl) : notLoaded(v));
       row.querySelector('.va-c-ed').onclick = async () => {
         const ans = await ask('Editar clip', [
@@ -856,8 +905,11 @@ function showOverlay(dibujo) {
 function startDrawing() {
   const v = curVideo();
   if (!loadedFiles[v.id]) { notLoaded(v); return; }
+  const moving = !vid().paused;
   vid().pause();
   stopPlaylist();
+  // YouTube tarda un poco en pararse: se vuelve al momento justo del dibujo
+  if (moving && vid() === ytMain) vid().currentTime = vid().currentTime;
   vaDrawing = { t: vid().currentTime, items: [], tool: 'arrow', color: DRAW_COLORS[0], undo: [], cur: null };
   drawToolbar();
   const svg = $('vaOverlay');
@@ -1014,7 +1066,7 @@ function onTimeUpdate() {
 function pauseAnalysisVideo() {
   vaMarkNav = null;
   if (fsActive($('vaPlayer'))) exitFullscreen($('vaPlayer'));
-  try { vid().pause(); } catch {}
+  try { $('vaVideo').pause(); ytMain.pause(); } catch {}
   stopPlaylist();
   if (vaDrawing) endDrawing(false);
 }
@@ -1433,7 +1485,7 @@ let clipWin = null; // { clip, hls, hold, last, draws }
 function openClipWindow(c, list = [c], all = false) {
   const v = curVideo(), loaded = v && loadedFiles[v.id];
   if (!loaded) { notLoaded(v); return; }
-  const video = $('clipVideo');
+  const video = loaded.yt ? ytClip : $('clipVideo');
   // ya abierta con el mismo vídeo (anterior / siguiente / ver todos): se cambia de clip sin recargar
   const reuse = $('dlgClip').open && clipWin && clipWin.src === loaded.url && video.readyState >= 1;
   if (!$('dlgClip').open) pauseAnalysisVideo();
@@ -1447,7 +1499,7 @@ function openClipWindow(c, list = [c], all = false) {
   $('clipNext').disabled = pos >= ids.length - 1;
   const draws = v.marcas.filter((m) => m.dibujo && m.t >= c.inicio && m.t <= c.fin);
   if (reuse) Object.assign(clipWin, { clip: c, ids, all, hold: null, last: c.inicio, draws });
-  else clipWin = { clip: c, ids, all, src: loaded.url, hls: null, hold: null, last: c.inicio, draws };
+  else clipWin = { clip: c, ids, all, src: loaded.url, yt: !!loaded.yt, hls: null, hold: null, last: c.inicio, draws };
   $('clipTitle').textContent = c.nombre;
   const nDraw = draws.length;
   $('clipSub').textContent = `${c.tema || 'Sin tema'} · ${fmtVT(c.inicio)} – ${fmtVT(c.fin)}${nDraw ? ` · ✏️ ${nDraw} dibujo${nDraw > 1 ? 's' : ''}` : ''}`;
@@ -1459,7 +1511,13 @@ function openClipWindow(c, list = [c], all = false) {
     clipTick();
     return;
   }
-  if (loaded.stream) {
+  $('clipYt').hidden = !loaded.yt;
+  $('clipVideo').hidden = !!loaded.yt;
+  $('clipDl').hidden = !canRecord(v);
+  if (loaded.yt) {
+    video.onerror = (text) => { closeClipWindow(); ytClip.destroy(); alert(text); };
+    video.load(loaded.yt).catch((err) => video.onerror(err.message));
+  } else if (loaded.stream) {
     video.crossOrigin = 'anonymous';
     if (window.Hls && Hls.isSupported()) {
       clipWin.hls = new Hls({ maxBufferLength: 20, startPosition: c.inicio });
@@ -1472,7 +1530,7 @@ function openClipWindow(c, list = [c], all = false) {
   }
   video.playbackRate = +$('clipSpeed').value || 1;
   applyVolume();
-  const start = () => { if (!clipWin) return; video.currentTime = c.inicio; video.play().catch(() => {}); };
+  const start = () => { if (!clipWin || clipWin.clip.id !== c.id) return; video.currentTime = c.inicio; video.play().catch(() => {}); };
   if (video.readyState >= 1) start(); else video.addEventListener('loadedmetadata', start, { once: true });
   if (!$('dlgClip').open) $('dlgClip').showModal();
   renderClipCaps();
@@ -1487,6 +1545,7 @@ function closeClipSource() {
   const video = $('clipVideo');
   if (clipWin) { clearTimeout(clipWin.hold); if (clipWin.hls) clipWin.hls.destroy(); }
   clipWin = null;
+  ytClip.pause();
   video.pause();
   video.removeAttribute('src');
   try { video.load(); } catch {}
@@ -1499,7 +1558,7 @@ function closeClipWindow() {
 }
 
 function showClipOverlay(dibujo) {
-  const video = $('clipVideo'), svg = $('clipOverlay');
+  const video = clipVid(), svg = $('clipOverlay');
   layoutOverlay(video, svg);
   svg.innerHTML = dibujo ? overlayMarkup(dibujo.items, video.videoWidth / video.videoHeight || 16 / 9) : '';
   svg.classList.toggle('visible', !!dibujo);
@@ -1513,7 +1572,7 @@ const capsAt = (clip, t) => (clip.leyendas || []).filter((l) => t >= l.t && t < 
 function renderClipCaption() {
   const el = $('clipCaption');
   if (!clipWin) { el.hidden = true; return; }
-  const caps = capsAt(clipWin.clip, $('clipVideo').currentTime);
+  const caps = capsAt(clipWin.clip, clipVid().currentTime);
   el.hidden = !caps.length;
   if (!caps.length) return;
   const l = caps[caps.length - 1];
@@ -1535,7 +1594,7 @@ function renderClipCaps() {
     row.innerHTML = '<button type="button" class="clip-cap-go"><b></b><span></span></button><button type="button" class="ghost small">Editar</button><button type="button" class="ghost small danger">Borrar</button>';
     row.querySelector('b').textContent = `${fmtVT(l.t - c.inicio)} – ${fmtVT(l.t - c.inicio + l.dur)}${l.pos === 'arriba' ? ' · arriba' : ''}`;
     row.querySelector('span').textContent = l.txt;
-    row.querySelector('.clip-cap-go').onclick = () => { const v = $('clipVideo'); v.currentTime = l.t; clipWin.last = l.t; renderClipCaption(); };
+    row.querySelector('.clip-cap-go').onclick = () => { const v = clipVid(); v.currentTime = l.t; clipWin.last = l.t; renderClipCaption(); };
     row.querySelector('.ghost:not(.danger)').onclick = () => editClipCaption(l);
     row.querySelector('.danger').onclick = () => {
       if (!confirm(`¿Borrar la leyenda «${l.txt}»?`)) return;
@@ -1558,7 +1617,7 @@ function saveClipCaptions(fn) {
 // Añadir (en el momento actual del clip) o cambiar una leyenda. El vídeo sigue reproduciéndose.
 async function editClipCaption(old = null) {
   if (!clipWin) return;
-  const c = clipWin.clip, video = $('clipVideo');
+  const c = clipWin.clip, video = clipVid();
   const len = c.fin - c.inicio;
   const here = Math.min(Math.max(0, video.currentTime - c.inicio), Math.max(0, len - 0.5));
   const ans = await ask(old ? 'Cambiar leyenda' : 'Nueva leyenda', [
@@ -1603,7 +1662,7 @@ function paintCaption(ctx, W, H, l) {
 
 function clipTick() {
   if (!clipWin) return;
-  const video = $('clipVideo'), c = clipWin.clip;
+  const video = clipVid(), c = clipWin.clip;
   const len = c.fin - c.inicio, pos = Math.min(len, Math.max(0, video.currentTime - c.inicio));
   $('clipTime').textContent = `${fmtVT(pos)} / ${fmtVT(len)}`;
   $('clipPlay').textContent = video.paused && !clipWin.hold ? '▶' : '❚❚';
@@ -1612,7 +1671,7 @@ function clipTick() {
 
 function onClipTime() {
   if (!clipWin) return;
-  const video = $('clipVideo'), c = clipWin.clip, t = video.currentTime;
+  const video = clipVid(), c = clipWin.clip, t = video.currentTime;
   if (t >= c.fin) {
     if (clipWin.all) {
       // ver todos: al siguiente; al final, otra vez desde el primero si «Repetir» está marcado
@@ -1655,11 +1714,14 @@ function stepClip(d) {
 }
 
 function initClipWindow() {
-  const video = $('clipVideo');
-  video.addEventListener('timeupdate', onClipTime);
-  ['play', 'pause', 'seeked'].forEach((e) => video.addEventListener(e, clipTick));
+  ytClip = new YtVideo($('clipYt'));
+  [$('clipVideo'), ytClip].forEach((x) => {
+    x.addEventListener('timeupdate', onClipTime);
+    ['play', 'pause', 'seeked'].forEach((e) => x.addEventListener(e, clipTick));
+  });
   $('clipPlay').onclick = () => {
     if (!clipWin) return;
+    const video = clipVid();
     if (clipWin.hold) { clearTimeout(clipWin.hold); clipWin.hold = null; showClipOverlay(null); video.play(); return; }
     if (video.paused) {
       if (video.currentTime >= clipWin.clip.fin - 0.05) video.currentTime = clipWin.clip.inicio;
@@ -1669,23 +1731,23 @@ function initClipWindow() {
   $('clipRestart').onclick = () => {
     if (!clipWin) return;
     clearTimeout(clipWin.hold); clipWin.hold = null; showClipOverlay(null);
-    video.currentTime = clipWin.clip.inicio; clipWin.last = clipWin.clip.inicio; video.play();
+    clipVid().currentTime = clipWin.clip.inicio; clipWin.last = clipWin.clip.inicio; clipVid().play();
   };
   $('clipSeek').oninput = () => {
     if (!clipWin) return;
     const c = clipWin.clip;
     clearTimeout(clipWin.hold); clipWin.hold = null; showClipOverlay(null);
-    video.currentTime = c.inicio + ($('clipSeek').value / 1000) * (c.fin - c.inicio);
-    clipWin.last = video.currentTime;
+    clipVid().currentTime = c.inicio + ($('clipSeek').value / 1000) * (c.fin - c.inicio);
+    clipWin.last = clipVid().currentTime;
   };
-  $('clipSpeed').onchange = () => { video.playbackRate = +$('clipSpeed').value; };
+  $('clipSpeed').onchange = () => { clipVid().playbackRate = +$('clipSpeed').value; };
   $('clipDl').onclick = () => { if (!clipWin) return; const c = clipWin.clip; closeClipWindow(); downloadClip(c, $('clipDl')); };
   $('clipClose').onclick = closeClipWindow;
   $('clipPrev').onclick = () => stepClip(-1);
   $('clipNext').onclick = () => stepClip(1);
   $('clipCapAdd').onclick = () => editClipCaption(null);
   $('dlgClip').addEventListener('close', closeClipSource);
-  window.addEventListener('resize', () => { if (clipWin && $('clipOverlay').classList.contains('visible')) layoutOverlay(video, $('clipOverlay')); });
+  window.addEventListener('resize', () => { if (clipWin && $('clipOverlay').classList.contains('visible')) layoutOverlay(clipVid(), $('clipOverlay')); });
 }
 
 // ---------- Pantalla completa (vídeo + dibujos + leyendas + controles) ----------
@@ -1729,7 +1791,7 @@ function onFullscreenChange() {
   // la capa de dibujo tiene que volver a encajar en el nuevo tamaño del vídeo
   requestAnimationFrame(() => {
     layoutOverlay();
-    if ($('clipOverlay').classList.contains('visible')) layoutOverlay($('clipVideo'), $('clipOverlay'));
+    if ($('clipOverlay').classList.contains('visible')) layoutOverlay(clipVid(), $('clipOverlay'));
   });
 }
 
@@ -1749,8 +1811,7 @@ let volume = (() => { try { return { v: 1, muted: false, ...JSON.parse(localStor
 const canSetVolume = (() => { try { const a = document.createElement('audio'); a.volume = 0.5; return a.volume === 0.5; } catch { return false; } })();
 
 function applyVolume() {
-  ['vaVideo', 'clipVideo'].forEach((id) => {
-    const v = $(id);
+  [$('vaVideo'), $('clipVideo'), ytMain, ytClip].forEach((v) => {
     if (!v) return;
     v.muted = volume.muted || volume.v === 0;
     if (canSetVolume) v.volume = volume.v;
@@ -1796,6 +1857,7 @@ function onShortcutKey(ev) {
 }
 
 function initVideo() {
+  ytMain = new YtVideo($('vaYt'));
   initClipWindow();
   document.addEventListener('keydown', onShortcutKey);
   initVolume();
@@ -1804,20 +1866,22 @@ function initVideo() {
   $('vaStats').onchange = toggleStats;
   $('vaKbEdit').onclick = () => { const v = curVideo(); openKeyboardEditor(keyboardOf(v), v.tecladoId || null); };
   $('vaFile').onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ''; onFileChosen(f); };
-  const video = vid();
-  video.addEventListener('timeupdate', onTimeUpdate);
-  video.addEventListener('play', () => { clearTimeout(vaHold); vaHold = null; if (!vaDrawing) showOverlay(null); vaTick(); });
-  video.addEventListener('pause', vaTick);
-  video.addEventListener('loadedmetadata', () => { layoutOverlay(); vaTick(); });
-  video.addEventListener('seeked', () => { vaLastTime = video.currentTime - 0.01; onTimeUpdate(); });
-  window.addEventListener('resize', layoutOverlay);
+  const video = $('vaVideo');
+  [video, ytMain].forEach((x) => {
+    x.addEventListener('timeupdate', onTimeUpdate);
+    x.addEventListener('play', () => { clearTimeout(vaHold); vaHold = null; if (!vaDrawing) showOverlay(null); vaTick(); });
+    x.addEventListener('pause', vaTick);
+    x.addEventListener('loadedmetadata', () => { layoutOverlay(); vaTick(); });
+    x.addEventListener('seeked', () => { vaLastTime = x.currentTime - 0.01; onTimeUpdate(); });
+  });
+  window.addEventListener('resize', () => layoutOverlay());
   initFullscreen();
   video.onclick = () => { if (!vaDrawing) (video.paused ? video.play() : video.pause()); };
-  $('vaPlay').onclick = () => (video.paused ? video.play() : video.pause());
-  $('vaBack5').onclick = () => userSeek(Math.max(0, video.currentTime - 5));
-  $('vaFwd5').onclick = () => userSeek(Math.min(video.duration || 0, video.currentTime + 5));
-  $('vaSpeed').onchange = () => { video.playbackRate = +$('vaSpeed').value; };
-  $('vaSeek').oninput = () => { if (video.duration) userSeek(($('vaSeek').value / 1000) * video.duration); };
+  $('vaPlay').onclick = () => (vid().paused ? vid().play() : vid().pause());
+  $('vaBack5').onclick = () => userSeek(Math.max(0, vid().currentTime - 5));
+  $('vaFwd5').onclick = () => userSeek(Math.min(vid().duration || 0, vid().currentTime + 5));
+  $('vaSpeed').onchange = () => { vid().playbackRate = +$('vaSpeed').value; };
+  $('vaSeek').oninput = () => { const d = vid().duration; if (d) userSeek(($('vaSeek').value / 1000) * d); };
   $('vaDraw').onclick = startDrawing;
   $('vaClip').onclick = startClip;
   $('vaTabMarks').onclick = () => { vaTab = 'marks'; renderAnalysis(); };

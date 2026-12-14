@@ -129,7 +129,7 @@
     <section id="screen-video" class="screen" hidden>
       <button id="vNew" class="menu-btn primary-card">
         <span class="menu-btn-title">＋ Nuevo análisis</span>
-        <span class="menu-btn-sub">Con un archivo de vídeo, un enlace de tiivii o un partido de OK Liga TV</span>
+        <span class="menu-btn-sub">Con un archivo de vídeo, un enlace de tiivii o YouTube, o un partido de OK Liga TV</span>
       </button>
       <h2>Análisis guardados</h2>
       <div id="vList" class="fixtures"></div>
@@ -155,6 +155,7 @@
         <div id="vaPlayer" class="va-player">
         <div id="vaStage" class="va-stage" hidden>
           <video id="vaVideo" playsinline preload="metadata"></video>
+          <div id="vaYt" class="va-yt" hidden></div>
           <svg id="vaOverlay" class="va-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
           <div id="vaRec" class="va-rec" hidden>● Grabando clip…</div>
         </div>
@@ -232,6 +233,7 @@
       <div id="clipPlayer" class="va-player">
       <div class="va-stage clip-stage">
         <video id="clipVideo" playsinline preload="auto"></video>
+        <div id="clipYt" class="va-yt" hidden></div>
         <svg id="clipOverlay" class="va-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
         <div id="clipCaption" class="clip-caption" hidden></div>
       </div>
@@ -302,7 +304,7 @@
       <div class="ask-label">¿De dónde es el vídeo?</div>
       <div class="seg wide" id="dvFuente">
         <button type="button" data-f="archivo">Archivo (tablet / ordenador)</button>
-        <button type="button" data-f="tiivii">Enlace (tiivii)</button>
+        <button type="button" data-f="tiivii">Enlace (tiivii / YouTube)</button>
         <button type="button" data-f="okliga">OK Liga TV</button>
       </div>
       <label class="field-col" id="dvUrlWrap"><span id="dvUrlLabel">Enlace del partido en OK Liga TV</span>
@@ -719,6 +721,7 @@
   <script src="plantillas.js"></script>
   <script src="entrenos.js"></script>
   <script src="hls.min.js"></script>
+  <script src="youtube.js"></script>
   <script src="video.js"></script>
   <script src="directo.js"></script>
   <script src="jugadoras.js"></script>

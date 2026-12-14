@@ -523,6 +523,9 @@ dialog.draw-dialog { width: min(1100px, calc(100vw - 12px)); max-height: 96vh; p
 .file-btn { display: inline-block; padding: 12px 18px; border-radius: 10px; cursor: pointer; text-decoration: none; font-weight: 600; }
 .va-stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; }
 .va-stage video { display: block; width: 100%; max-height: 62vh; background: #000; }
+.va-yt { width: 100%; aspect-ratio: 16 / 9; max-height: 62vh; background: #000; }
+.clip-stage .va-yt { max-height: 70vh; }
+.va-yt iframe { display: block; width: 100%; height: 100%; border: 0; }
 .va-overlay { position: absolute; pointer-events: none; display: none; }
 .va-overlay.visible { display: block; }
 .va-overlay.editing { pointer-events: auto; touch-action: none; cursor: crosshair; outline: 2px dashed rgba(255,255,255,.6); }
@@ -675,6 +678,7 @@ body.has-fake-fs { overflow: hidden; }
 .va-player:fullscreen video, .va-player:-webkit-full-screen video, .va-player.fake-fs video {
   width: 100%; height: 100%; max-height: none; object-fit: contain;
 }
+.va-player:fullscreen .va-yt, .va-player:-webkit-full-screen .va-yt, .va-player.fake-fs .va-yt { height: 100%; max-height: none; aspect-ratio: auto; }
 .va-player:fullscreen .va-controls, .va-player:-webkit-full-screen .va-controls, .va-player.fake-fs .va-controls { margin-top: 6px; }
 .va-player:fullscreen .ghost, .va-player:-webkit-full-screen .ghost, .va-player.fake-fs .ghost,
 .va-player:fullscreen select, .va-player.fake-fs select { color: #fff; border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.08); }

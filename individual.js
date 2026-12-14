@@ -115,22 +115,24 @@ function renderIndPlayer() {
 
 // ---------- Partidos ----------
 
-// Los nuestros (calendario ya jugado y los guardados) y los añadidos a mano:
-// { id, fecha, titulo, a, b, rec } (a y b: equipos, el local primero)
+// Toda la liga (los nuestros, de calendar.js; los demás, de liga.js), los nuestros guardados y los añadidos a mano:
+// { id, fecha, hora, jornada, titulo, a, b, rec, resultado } (a y b: equipos, el local primero)
 function indGames() {
   const history = load(KEY_HISTORY, []).filter((r) => r.mode === 'partido'), used = new Set(), out = [];
-  const add = (id, fecha, rival, local, jornada, rec) => {
+  const add = (id, fecha, hora, rival, local, jornada, rec) => {
     const R = rivalId(rival);
     if (rec) used.add(rec.id);
-    out.push({ id, fecha: fecha || '', jornada, a: local ? IND_OWN : R, b: local ? R : IND_OWN, rec });
+    out.push({ id, fecha: fecha || '', hora, jornada, a: local ? IND_OWN : R, b: local ? R : IND_OWN, rec });
   };
-  CALENDARIO.forEach((f) => { const rec = recordForFixture(f, history); if (rec || (f.fecha && f.fecha <= today())) add(f.id, f.fecha, f.rival, f.local, f.jornada, rec); });
-  history.filter((r) => !used.has(r.id) && r.info.rival && rivalKey(r.info.rival)).forEach((r) => add(r.id, r.info.fecha, r.info.rival, r.info.local !== 'fuera', r.info.jornada, r));
+  CALENDARIO.forEach((f) => add(f.id, f.fecha, f.hora, f.rival, f.local, f.jornada, recordForFixture(f, history)));
+  const teamId = (n) => (n === TEAM ? IND_OWN : rivalId(n));
+  LIGA.filter((f) => !CALENDARIO.some((x) => x.id === f.id)).forEach((f) => out.push({ id: f.id, fecha: f.fecha, hora: f.hora, jornada: f.jornada, a: teamId(f.a), b: teamId(f.b), rec: null, resultado: f.resultado }));
+  history.filter((r) => !used.has(r.id) && r.info.rival && rivalKey(r.info.rival)).forEach((r) => add(r.id, r.info.fecha, r.info.hora, r.info.rival, r.info.local !== 'fuera', r.info.jornada, r));
   indGameDocs().forEach((d) => {
     const id = d.id.slice(8);
     if (!out.some((g) => g.id === id)) out.push({ id, fecha: d.fecha || '', a: d.equipos[0], b: d.equipos[1], rec: null, extra: true });
   });
-  const name = (id) => (indTeam(id) || {}).name || id;
+  const names = new Map(indTeams().map((t) => [t.id, t.name])), name = (id) => names.get(id) || id;
   out.forEach((g) => { g.titulo = `${name(g.a)} – ${name(g.b)}`; });
   return out.sort((x, y) => y.fecha.localeCompare(x.fecha));
 }
@@ -140,22 +142,55 @@ function saveIndGame(g, goles) {
   upsert(KEY_INDIV, 'individual', { ...(indDoc('partido:' + g.id) || {}), id: 'partido:' + g.id, equipos: [g.a, g.b], fecha: g.fecha, goles });
 }
 
+let indGamesTeam = '', indGamesRound = ''; // filtros de la lista ('' = todos)
+let indGamesNext = false; // «Partidos por jugar» abierto
+
 function renderIndGames(force = false) {
   const box = $('indGamesList');
-  if (!force && box.querySelector('details[open]')) return; // se está añadiendo un partido
-  const teams = indTeams();
+  if (!force && box.querySelector('.ind-new-game[open]')) return; // se está añadiendo un partido
+  const e = escapeHtml, teams = indTeams(), all = indGames();
+  const counts = new Map(indGameDocs().map((d) => [d.id.slice(8), (d.goles || []).length])), goalsOf = (g) => counts.get(g.id) || 0;
+  const opts = (sel) => teams.map((t) => `<option value="${e(t.id)}" ${t.id === sel ? 'selected' : ''}>${e(t.name)}</option>`).join('');
+  const rounds = [...new Set(all.map((g) => +g.jornada).filter(Boolean))].sort((x, y) => x - y);
+  const list = all.filter((g) => (!indGamesTeam || g.a === indGamesTeam || g.b === indGamesTeam) && (!indGamesRound || +g.jornada === +indGamesRound));
+  const isNext = (g) => !g.rec && !g.extra && (!g.fecha || g.fecha > today()) && !goalsOf(g);
+  const card = (g) => {
+    const n = goalsOf(g);
+    const res = g.rec ? (g.a === IND_OWN ? score(g.rec) : [...score(g.rec)].reverse()).join('-') : g.resultado;
+    return indCard(g.titulo, [g.fecha ? fmtDate(g.fecha) + (g.hora ? ' ' + g.hora : '') : 'Sin fecha', res, n ? `${indN(n)} apuntado${n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
+      () => go('indpartido/' + g.id), g.a === IND_OWN || g.b === IND_OWN ? 'ind-own' : '');
+  };
+  // agrupados por jornada
+  const groups = (games) => {
+    const by = new Map();
+    games.forEach((g) => { const k = +g.jornada || 0; by.set(k, [...(by.get(k) || []), g]); });
+    return [...by].flatMap(([k, l]) => [Object.assign(document.createElement('h2'), { textContent: k ? 'Jornada ' + k : 'Otros partidos' }), ...l.map(card)]);
+  };
+  const top = document.createElement('div');
+  top.className = 'ind-filter';
+  top.innerHTML = `<select id="indGamesTeam" aria-label="Equipo"><option value="">Todos los equipos</option>${opts(indGamesTeam)}</select>
+    <select id="indGamesRound" aria-label="Jornada"><option value="">Todas las jornadas</option>${rounds.map((n) => `<option value="${n}" ${n === +indGamesRound ? 'selected' : ''}>Jornada ${n}</option>`).join('')}</select>`;
   const add = document.createElement('details');
   add.className = 'ind-new-game';
-  const opts = (sel) => teams.map((t, i) => `<option value="${escapeHtml(t.id)}" ${i === sel ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
-  add.innerHTML = `<summary>＋ Otro partido (amistoso, copa, entre dos rivales…)</summary>
-    <div class="form"><label>Local <select id="indNewA">${opts(0)}</select></label><label>Visitante <select id="indNewB">${opts(1)}</select></label>
+  add.innerHTML = `<summary>＋ Otro partido (amistoso, copa…)</summary>
+    <div class="form"><label>Local <select id="indNewA">${opts(teams[0].id)}</select></label><label>Visitante <select id="indNewB">${opts(teams[1].id)}</select></label>
     <label>Fecha <input id="indNewDate" type="date" value="${today()}"></label></div>
     <div class="row-btns"><button type="button" class="primary small-btn" id="indNewOk">Añadir partido</button></div>`;
-  box.replaceChildren(...indGames().map((g) => {
-    const n = indGameGoals(g.id).length;
-    return indCard(g.titulo, [g.jornada ? 'J' + g.jornada : '', fmtDate(g.fecha), g.rec ? (g.a === IND_OWN ? score(g.rec) : [...score(g.rec)].reverse()).join('-') : '', n ? `${indN(n)} apuntado${n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
-      () => go('indpartido/' + g.id));
-  }), add);
+  const past = list.filter((g) => !isNext(g)).sort((x, y) => (+y.jornada || 99) - (+x.jornada || 99) || x.fecha.localeCompare(y.fecha) || (x.hora || '').localeCompare(y.hora || ''));
+  const next = list.filter(isNext).sort((x, y) => x.jornada - y.jornada || (x.fecha || '9').localeCompare(y.fecha || '9') || (x.hora || '').localeCompare(y.hora || ''));
+  const nextBox = document.createElement('details');
+  nextBox.className = 'ind-next';
+  nextBox.hidden = !next.length;
+  nextBox.open = indGamesNext || !past.length;
+  nextBox.innerHTML = `<summary>Partidos por jugar (${next.length})</summary>`;
+  nextBox.ontoggle = () => { if (past.length) indGamesNext = nextBox.open; };
+  const nextList = Object.assign(document.createElement('div'), { className: 'jug-list' });
+  nextList.append(...groups(next));
+  nextBox.append(nextList);
+  const src = Object.assign(document.createElement('p'), { className: 'hint', textContent: `Calendario de la liga: página de la RFEP guardada el ${fmtDate(LIGA_FECHA)}. Las fechas y los resultados de los demás equipos pueden haber cambiado.` });
+  box.replaceChildren(top, add, ...groups(past), nextBox, src);
+  $('indGamesTeam').onchange = (ev) => { indGamesTeam = ev.target.value; renderIndGames(true); };
+  $('indGamesRound').onchange = (ev) => { indGamesRound = ev.target.value; renderIndGames(true); };
   $('indNewOk').onclick = () => {
     const a = $('indNewA').value, b = $('indNewB').value;
     if (a === b) { alert('Elige dos equipos distintos.'); return; }
@@ -270,7 +305,7 @@ function indTap(box, { X0, Y0, IW, IH }, fn) {
 // Comprobar la dirección; devuelve false si hay que salir
 function indRoute(route, arg) {
   if (!indAllowed()) { location.replace('#inicio'); return false; }
-  if (route === 'indpartidos') { const d = $('indGamesList').querySelector('details[open]'); if (d) d.open = false; }
+  if (route === 'indpartidos') { const d = $('indGamesList').querySelector('.ind-new-game[open]'); if (d) d.open = false; }
   if (route === 'indpartido') {
     if (arg !== currentIndGame) indDraft = null;
     currentIndGame = arg || '';

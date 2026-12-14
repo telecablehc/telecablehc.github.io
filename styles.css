@@ -837,3 +837,6 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 .ind-new-game { border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px; }
 .ind-new-game summary { cursor: pointer; }
 .ind-new-game .form { margin: 10px 0; }
+.ind-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.ind-filter select { flex: 1; min-width: 150px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 10px; font-size: 15px; }
+.ind-next > summary { cursor: pointer; padding: 10px 4px; font-weight: 700; }

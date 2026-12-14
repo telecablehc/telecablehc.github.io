@@ -104,17 +104,20 @@ function foreignRemoved(n) {
   if (n) toast(`Se han quitado de este dispositivo ${n} dato${n > 1 ? 's' : ''} de otra cuenta`);
 }
 
+// «tipo:id» (el id puede llevar «:», p. ej. individual:telecable:21)
+const splitDocKey = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
+
 async function pushDocs() {
   const dirty = load(KEY_DOCS_DIRTY, []);
   if (!dirty.length) return;
   const rows = dirty.map((key) => {
-    const [kind, id] = key.split(':');
+    const [kind, id] = splitDocKey(key);
     const item = load(DOC_KEYS[kind], []).find((x) => x.id === id);
     return item ? { id: key, tipo: kind, datos: item, borrado: false } : { id: key, tipo: kind, datos: {}, borrado: true };
   });
   const foreign = await upsertRows('documentos', rows);
   foreign.forEach((key) => {
-    const [kind, id] = key.split(':');
+    const [kind, id] = splitDocKey(key);
     store(DOC_KEYS[kind], load(DOC_KEYS[kind], []).filter((x) => x.id !== id));
   });
   foreignRemoved(foreign.length);

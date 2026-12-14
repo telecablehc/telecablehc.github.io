@@ -824,10 +824,16 @@ body:not(.modo-pruebas) .solo-pruebas { display: none !important; }
 .fis-imp-notes { font-size: 12px; }
 .demo-box { border: 1px dashed #ffd60a; border-radius: 10px; padding: 4px 10px 10px; margin: 10px 0; }
 .ind-own { border-color: var(--brand); }
-.ind-goal-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.ind-goal-ctrl select { flex: 1; min-width: 180px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 14px; }
 .ind-goal-edit, .ind-goal-sum { max-width: 560px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 .ind-goal-edit svg { cursor: crosshair; touch-action: manipulation; }
 .ind-goal-svg { display: block; width: 100%; height: auto; }
-.ind-goal-list { margin: 6px 0 10px; }
-.ind-goal-list summary { cursor: pointer; color: var(--muted); }
+.ind-games { border: 2px solid var(--brand); }
+.ind-step { margin: 14px 0; }
+.ind-step > b { font-size: 16px; }
+.ind-step .seg, .ind-step .ind-goal-edit { margin-top: 8px; }
+.ind-porteria { max-width: 420px; }
+.ind-goal-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.ind-goal-row [data-edit] { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.ind-new-game { border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.ind-new-game summary { cursor: pointer; }
+.ind-new-game .form { margin: 10px 0; }

@@ -742,6 +742,8 @@ function render() {
   if (route === 'fisicolib') renderFisicoLib();
   if (route === 'fisicoej') renderFisicoLibEx();
   if (route === 'individual') renderIndTeams();
+  if (route === 'indpartidos') renderIndGames();
+  if (route === 'indpartido') renderIndGame();
   if (route === 'indequipo') renderIndTeam();
   if (route === 'indjugadora') renderIndPlayer();
 
@@ -1017,7 +1019,7 @@ function toast(msg) {
 // La pantalla va en la dirección (#partidos, #juego…), así el botón
 // «atrás» del móvil funciona.
 
-const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan', 'fisicolib', 'fisicoej', 'individual', 'indequipo', 'indjugadora'];
+const ROUTES = ['inicio', 'partidos', 'entrenos', 'juego', 'totales', 'plan', 'biblioteca', 'video', 'analisis', 'directo', 'jugadoras', 'jugadora', 'rivales', 'rival', 'fisico', 'fisicoplan', 'fisicolib', 'fisicoej', 'individual', 'indpartidos', 'indpartido', 'indequipo', 'indjugadora'];
 let route = 'inicio';
 const routeStack = [];
 const sectionOf = (mode) => (mode === 'entreno' ? 'entrenos' : 'partidos');
@@ -1032,7 +1034,8 @@ function parentRoute(r) {
   if (r === 'analisis') return 'video';
   if (r === 'fisicoplan' || r === 'fisicolib') return 'fisico';
   if (r === 'fisicoej') return 'fisicolib';
-  if (r === 'indequipo') return 'individual';
+  if (r === 'indequipo' || r === 'indpartidos') return 'individual';
+  if (r === 'indpartido') return 'indpartidos';
   if (r === 'indjugadora') return 'indequipo/' + currentIndTeam;
   return 'inicio';
 }
@@ -1061,7 +1064,7 @@ function applyRoute() {
   // Preparación física: en pruebas, solo la cuenta de pruebas
   if (route.startsWith('fisico') && !fisAllowed()) { location.replace('#inicio'); return; }
   // Análisis individual: en pruebas, solo la cuenta de pruebas
-  if ((route === 'individual' || route === 'indequipo' || route === 'indjugadora') && !indRoute(route, arg)) return;
+  if (route.startsWith('ind') && !indRoute(route, arg)) return;
   if (route === 'fisicoej') {
     currentFisLibId = arg || '';
     if (!findFisLib(currentFisLibId)) { location.replace('#fisicolib'); return; }
@@ -1082,7 +1085,7 @@ function applyRoute() {
     currentPlayerNum = +arg;
     if (!PLAYERS.some((p) => p.num === currentPlayerNum)) { location.replace('#jugadoras'); return; }
   }
-  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' || route === 'fisicoej' || route === 'indequipo' || route === 'indjugadora' ? '/' + arg : '');
+  const full = route + (route === 'plan' ? '/' + currentPlanId : route === 'analisis' ? '/' + currentVideoId : route === 'directo' || route === 'jugadora' || route === 'rival' || route === 'fisicoplan' || route === 'fisicoej' || route === 'indequipo' || route === 'indjugadora' || route === 'indpartido' ? '/' + arg : '');
   if (routeStack[routeStack.length - 2] === full) routeStack.pop();
   else if (routeStack[routeStack.length - 1] !== full) routeStack.push(full);
 
@@ -1113,6 +1116,8 @@ function renderHeader() {
     fisicolib: 'Libro de ejercicios',
     fisicoej: (findFisLib(currentFisLibId) || {}).nombre || 'Ejercicio',
     individual: 'Análisis individual',
+    indpartidos: 'Partidos',
+    indpartido: route === 'indpartido' ? indTitle(route) : '',
     indequipo: route === 'indequipo' ? indTitle(route) : '',
     indjugadora: route === 'indjugadora' ? indTitle(route) : '',
     rival: (() => { const r = allRivals().find((x) => x.id === currentRivalId); return r ? r.name : 'Rival'; })(),

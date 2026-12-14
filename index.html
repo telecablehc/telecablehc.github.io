@@ -50,7 +50,7 @@
         </button>
         <button class="home-btn solo-pruebas" data-go="individual">
           <span class="home-btn-title">Análisis individual <small class="test-badge">🧪 Pruebas</small></span>
-          <span class="home-btn-sub">Cada equipo · cada jugadora</span>
+          <span class="home-btn-sub">Goles por partido · mapa de cada jugadora</span>
         </button>
         <a class="home-manual" href="manual.html">📖 Manual de uso</a>
       </div>
@@ -349,6 +349,12 @@
     <!-- ===== Análisis individual (en pruebas): equipos → jugadoras → ficha ===== -->
     <section id="screen-individual" class="screen" hidden>
       <div id="indList" class="jug-list"></div>
+    </section>
+    <section id="screen-indpartidos" class="screen" hidden>
+      <div id="indGamesList" class="jug-list"></div>
+    </section>
+    <section id="screen-indpartido" class="screen" hidden>
+      <div id="indGameBody" class="sum jug-body"></div>
     </section>
     <section id="screen-indequipo" class="screen" hidden>
       <div id="indTeamList" class="jug-list"></div>

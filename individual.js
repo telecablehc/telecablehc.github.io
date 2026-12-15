@@ -45,9 +45,9 @@ const indOldPoints = (teamId, player) => (indDoc(indDocId(teamId, player.num)) |
 function indPoints(teamId, player) {
   const goals = indGameDocs().flatMap((d) => (d.goles || []).map((g) => ({ ...g, otro: (d.equipos || []).find((x) => x !== g.equipo) })));
   const own = player.gr
-    ? goals.filter((g) => g.otro === teamId && g.gr === player.num && g.porteria).map((g) => g.porteria)
-    : goals.filter((g) => g.equipo === teamId && g.num === player.num && g.pista).map((g) => g.pista);
-  return [...indOldPoints(teamId, player), ...own];
+    ? goals.filter((g) => g.otro === teamId && g.gr === player.num && g.porteria).map((g) => ({ ...g.porteria, tipo: g.tipo }))
+    : goals.filter((g) => g.equipo === teamId && g.num === player.num && g.pista).map((g) => ({ ...g.pista, tipo: g.tipo }));
+  return [...indOldPoints(teamId, player), ...own].map((x) => ({ ...x, tipo: IND_TIPOS[x.tipo] ? x.tipo : 'juego' }));
 }
 
 function indCard(title, sub, onclick, cls = '', num = null) {
@@ -99,11 +99,20 @@ function renderIndPlayer() {
   const p = indPlayers(t).find((x) => x.num === currentIndNum);
   if (!t || !p) { box.innerHTML = '<p class="hint">No se encuentra esta jugadora.</p>'; return; }
   const pts = indPoints(t.id, p), old = indOldPoints(t.id, p).length;
-  box.innerHTML = `<div class="ind-goal-sum">${indImage(t, p, pts)}</div>
-    ${pts.length ? '' : '<p class="hint">Todavía no hay goles. Se apuntan en «📁 Partidos».</p>'}
-    <div class="row-btns"><button type="button" class="ghost small" id="indGoalPng" ${pts.length ? '' : 'disabled'}>⬇ Descargar imagen</button></div>
+  // una imagen por tipo de gol: Jugada, Falta directa y Penalti
+  const byType = Object.keys(IND_TIPOS).map((k) => [k, pts.filter((x) => x.tipo === k)]);
+  box.innerHTML = `${pts.length ? '' : '<p class="hint">Todavía no hay goles. Se apuntan en «📁 Partidos».</p>'}
+    ${byType.map(([k, list]) => `<h4>${IND_TIPOS[k]} <small class="muted">· ${indN(list.length)}</small></h4>
+      <div class="ind-goal-sum">${indImage(t, p, list, k)}</div>
+      <div class="row-btns"><button type="button" class="ghost small" data-png="${k}" ${list.length ? '' : 'disabled'}>⬇ Descargar imagen</button></div>`).join('')}
+    <div class="row-btns"><button type="button" class="primary small-btn" id="indGoalPngAll" ${pts.length ? '' : 'disabled'}>⬇ Descargar las 3 imágenes</button></div>
     ${old ? `<p class="hint">Incluye ${indN(old)} que marcaste aquí antes, sin partido. <button type="button" class="ghost small" id="indOldDel">Quitarlos</button></p>` : ''}`;
-  $('indGoalPng').onclick = () => indPng(t, p, pts);
+  box.querySelectorAll('[data-png]').forEach((b) => (b.onclick = async () => shareOrDownload(await indPng(t, p, byType.find(([k]) => k === b.dataset.png)[1], b.dataset.png))));
+  $('indGoalPngAll').onclick = async () => {
+    const files = [];
+    for (const [k, list] of byType) files.push(await indPng(t, p, list, k));
+    shareAllOrZip(files, files[0].name.replace(/-juego\.png$/, ''));
+  };
   if (old) $('indOldDel').onclick = () => {
     if (!confirm(`¿Quitar ${old === 1 ? 'el gol' : `los ${old} goles`} que marcaste en esta ficha sin partido?`)) return;
     const d = indDoc(indDocId(t.id, p.num));
@@ -454,13 +463,14 @@ const indRinkZone2 = (p) => (IND_RINK_ZONES[indRinkZone(p)] || [''])[0].toLowerC
 const indGoalZone = (p) => { const [r, c] = indZone(p); return `${IND_ROWS[r]} ${IND_COLS[c]}`.toLowerCase(); };
 
 // ---------- Imagen final de una jugadora ----------
-function indImage(team, p, pts) {
-  const title = `${p.num} · ${p.nombre} (${team.name})\n${p.gr ? 'Goles recibidos' : 'Goles marcados'} por zona · ${indN(pts.length)} · ${fmtDate(today())}`;
+function indImage(team, p, pts, tipo) {
+  const title = `${p.num} · ${p.nombre} (${team.name})\n${IND_TIPOS[tipo]} · ${p.gr ? 'goles recibidos' : 'goles marcados'} por zona · ${indN(pts.length)} · ${fmtDate(today())}`;
   return (p.gr ? indGoalSvg : indRinkSvg)(pts, 'summary', title);
 }
 
-async function indPng(team, player, pts) {
-  const svg = indImage(team, player, pts), scale = player.gr ? 3 : 2;
+// Devuelve la imagen como archivo PNG
+async function indPng(team, player, pts, tipo) {
+  const svg = indImage(team, player, pts, tipo), scale = player.gr ? 3 : 2;
   const vb = svg.match(/viewBox="0 0 (\d+) (\d+)"/), w = +vb[1] * scale, h = +vb[2] * scale;
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('class="ind-goal-svg"', `width="${w}" height="${h}"`));
@@ -469,5 +479,5 @@ async function indPng(team, player, pts) {
   cv.getContext('2d').drawImage(img, 0, 0, w, h);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   const safe = player.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  shareOrDownload(new File([blob], `${player.gr ? 'porteria' : 'pista'}-${player.num}-${safe}.png`, { type: 'image/png' }));
+  return new File([blob], `${player.gr ? 'porteria' : 'pista'}-${player.num}-${safe}-${tipo}.png`, { type: 'image/png' });
 }

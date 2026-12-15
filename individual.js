@@ -111,7 +111,7 @@ function renderIndPlayer() {
   $('indGoalPngAll').onclick = async () => {
     const files = [];
     for (const [k, list] of byType) files.push(await indPng(t, p, list, k));
-    shareAllOrZip(files, files[0].name.replace(/-juego\.png$/, ''));
+    shareAllOrZip(files, `${indFileBase(p)} - Jugada, Falta directa y Penalti`);
   };
   if (old) $('indOldDel').onclick = () => {
     if (!confirm(`¿Quitar ${old === 1 ? 'el gol' : `los ${old} goles`} que marcaste en esta ficha sin partido?`)) return;
@@ -348,6 +348,8 @@ function indTitle(route) {
 // mode 'edit': para tocar, con el punto elegido · 'summary': todos los goles y el % de cada zona
 // =============================================================
 
+// Nombre de los archivos descargados: «Viki (portera) - Penalti.png», «Ana Catarina - Jugada.png»
+const indFileBase = (p) => `${p.nombre}${p.gr ? ' (portera)' : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
 const IND_TIPOS = { juego: 'Jugada', fd: 'Falta directa', penalti: 'Penalti' };
 const IND_GOAL = { W: 360, H: 250, X0: 30, Y0: 26, IW: 300, IH: 185 }; // portería de hockey: 1,70 × 1,05 m
 const IND_COLS = ['Izquierda', 'Centro', 'Derecha'];
@@ -478,6 +480,5 @@ async function indPng(team, player, pts, tipo) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   cv.getContext('2d').drawImage(img, 0, 0, w, h);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
-  const safe = player.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return new File([blob], `${player.gr ? 'porteria' : 'pista'}-${player.num}-${safe}-${tipo}.png`, { type: 'image/png' });
+  return new File([blob], `${indFileBase(player)} - ${IND_TIPOS[tipo]}.png`, { type: 'image/png' });
 }

@@ -1,5 +1,5 @@
 // =============================================================
-// Análisis individual (EN PRUEBAS: solo la cuenta de pruebas, ver isTester() en cloud.js)
+// Análisis individual (EN PRUEBAS: cuenta de pruebas + INDIVIDUAL_EMAILS, ver canIndividual() en cloud.js)
 // - #individual: la carpeta «Partidos» y un botón por equipo (el nuestro primero).
 // - #indpartidos → #indpartido/<partido>: se elige el partido y se apunta cada gol: quién marca, desde qué
 //   sitio de la pista, qué portera lo sufre y por dónde entra en la portería.
@@ -16,7 +16,7 @@ let currentIndTeam = '';
 let currentIndNum = '';
 let currentIndGame = '';
 
-const indAllowed = () => typeof isTester === 'function' && isTester();
+const indAllowed = () => typeof canIndividual === 'function' && canIndividual();
 
 // Equipos: el nuestro y todos los rivales (calendario + partidos guardados)
 function indTeams() {

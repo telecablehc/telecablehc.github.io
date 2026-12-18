@@ -1063,7 +1063,7 @@ function applyRoute() {
   }
   // Preparación física: en pruebas, solo la cuenta de pruebas
   if (route.startsWith('fisico') && !fisAllowed()) { location.replace('#inicio'); return; }
-  // Análisis individual: en pruebas, solo la cuenta de pruebas
+  // Análisis individual: en pruebas, solo la cuenta de pruebas y las de INDIVIDUAL_EMAILS
   if (route.startsWith('ind') && !indRoute(route, arg)) return;
   if (route === 'fisicoej') {
     currentFisLibId = arg || '';

@@ -44,6 +44,7 @@ const onlyMatches = () => ((cloudUser || load(KEY_ACCOUNT, null) || {}).acceso =
 function applyAccess() {
   document.body.classList.toggle('solo-partidos', onlyMatches());
   document.body.classList.toggle('modo-pruebas', isTester());
+  document.body.classList.toggle('ver-individual', canIndividual());
 }
 
 // Funciones en pruebas: solo las ve la cuenta de pruebas (datos ficticios).
@@ -51,7 +52,11 @@ function applyAccess() {
 // (esos elementos quedan ocultos para el resto de cuentas).
 // Para pasar una función a todo el equipo basta con quitarle esa condición.
 const TESTER_EMAILS = ['testes.telecable@gmail.com'];
-const isTester = () => TESTER_EMAILS.includes(String((cloudUser || load(KEY_ACCOUNT, null) || {}).email || '').toLowerCase());
+const accountEmail = () => String((cloudUser || load(KEY_ACCOUNT, null) || {}).email || '').toLowerCase();
+const isTester = () => TESTER_EMAILS.includes(accountEmail());
+// Análisis individual (aún en pruebas): además de la cuenta de pruebas, estas cuentas
+const INDIVIDUAL_EMAILS = ['telecable.estadistica@gmail.com'];
+const canIndividual = () => isTester() || INDIVIDUAL_EMAILS.includes(accountEmail());
 
 const cloudEnabled = () => !!(CLOUD.url && CLOUD.key && window.supabase);
 const isNetworkError = (err) => !navigator.onLine || (err && /fetch|network|Retryable/i.test(`${err.name} ${err.message}`));
